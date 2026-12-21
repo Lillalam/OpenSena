@@ -62,6 +62,12 @@ class TestI18n(unittest.TestCase):
             with mock.patch.dict(os.environ, env, clear=True):
                 self.assertEqual(i18n.detect(), want, env)
 
+    def test_env_language(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(i18n.env_language())
+        with mock.patch.dict(os.environ, {"LANG": "de_CH.UTF-8"}, clear=True):
+            self.assertEqual(i18n.env_language(), "de")
+
     def test_translate_and_numbers(self):
         i18n.set_language("de")
         self.assertEqual(i18n._("Prompt {n}", n=3), "Ansage 3")
@@ -126,6 +132,52 @@ class TestAppCore(unittest.TestCase):
             info = appcore.App(cache_dir=self.tmp, autoload=False).devices()
             self.assertEqual(appcore.quick_scan(), frozenset())
         self.assertEqual((info["devices"], info["error"]), ([], "kaputt"))
+
+    def test_mac_devices(self):
+        import json
+        old = {"SPUSBDataType": [{"_name": "Bus", "_items": [
+            {"_name": "Sena 30K", "product_id": "0x3211", "vendor_id": "0x092b  (Sena Technology Inc.)"},
+            {"_name": "Hub", "product_id": "0x0610", "vendor_id": "0x05e3", "_items": [
+                {"_name": "Maus", "product_id": "0xc52b", "vendor_id": "0x046d  (Logitech)"}]}]}]}
+        new = {"SPUSBHostDataType": [{"_items": [
+            {"_name": "30K", "USBDeviceKeyVendorID": "0x092B", "USBDeviceKeyProductID": "0x3220"}]}]}
+        self.assertEqual(appcore.parse_system_profiler(old),
+                         [(0x092B, 0x3211, "Sena 30K"), (0x05E3, 0x0610, "Hub"), (0x046D, 0xC52B, "Maus")])
+        self.assertEqual(appcore.parse_system_profiler(new), [(0x092B, 0x3220, "30K")])
+        self.assertEqual(appcore.parse_system_profiler({"x": [1, "a", None]}), [])
+
+        def fake_run(cmd, **kw):
+            out = json.dumps(new) if cmd[1] == "SPUSBHostDataType" else json.dumps(old)
+            return mock.Mock(returncode=0, stdout=out)
+        with mock.patch("subprocess.run", side_effect=fake_run), mock.patch.object(appcore, "IS_MAC", True), \
+                mock.patch.object(appcore, "IS_WINDOWS", False):
+            info = appcore.App(cache_dir=self.tmp, autoload=False).devices()
+        self.assertEqual([d["usb_id"] for d in info["devices"]], ["092b:3220"])
+        self.assertTrue(info["devices"][0]["update_mode"])
+        with mock.patch("subprocess.run", side_effect=OSError("kein system_profiler")), \
+                mock.patch.object(appcore, "IS_MAC", True), mock.patch.object(appcore, "IS_WINDOWS", False):
+            info = appcore.App(cache_dir=self.tmp, autoload=False).devices()
+        self.assertEqual(info["devices"], [])
+        self.assertIn("system_profiler", info["error"])
+
+    def test_find_ffmpeg_extra_dirs(self):
+        d = os.path.join(self.tmp, "brew")
+        os.makedirs(d)
+        exe = os.path.join(d, "ffmpeg")
+        pathlib.Path(exe).write_text("#!/bin/sh\n")
+        os.chmod(exe, 0o755)
+        real_which = vp.shutil.which
+
+        def which(name, mode=os.F_OK | os.X_OK, path=None):
+            if path is None:
+                return None                                   # nicht im PATH
+            return real_which(name, mode, d if path == "/opt/homebrew/bin" else path)
+        with mock.patch.object(vp.shutil, "which", side_effect=which), \
+                mock.patch.object(sys, "platform", "darwin"):
+            self.assertEqual(vp.find_ffmpeg(), exe)
+        with mock.patch.object(vp.shutil, "which", return_value=None), \
+                mock.patch.object(sys, "platform", "linux"):
+            self.assertIsNone(vp.find_ffmpeg())
 
     def test_default_cache_dir(self):
         from sdm_linux import firmware_server as fs

@@ -436,13 +436,34 @@ def _resample_linear(samples: list[int], src: int, dst: int) -> list[int]:
     return res
 
 
+def find_ffmpeg() -> Optional[str]:
+    """ffmpeg im PATH oder an üblichen Orten (macOS: Homebrew/MacPorts; Windows: neben dem Programm).
+
+    Aus dem Finder gestartete Mac-Apps sehen /opt/homebrew/bin nicht im PATH.
+    """
+    import sys
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    extra: list[str] = []
+    if sys.platform == "darwin":
+        extra = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
+    elif sys.platform == "win32":
+        extra = [os.path.dirname(sys.executable)]
+    for d in extra:
+        found = shutil.which("ffmpeg", path=d)
+        if found:
+            return found
+    return None
+
+
 def load_audio(path: str, rate: int = RATE) -> list[int]:
     """Liest eine Audiodatei als 16-Bit-Mono mit `rate` Hz.
 
     Mit ffmpeg: jedes Format (WAV, MP3, OGG, …). Ohne ffmpeg: nur 16-Bit-WAV.
     """
     path = os.path.abspath(path)
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = find_ffmpeg()
     if ffmpeg:
         proc = subprocess.run(
             [ffmpeg, "-v", "error", "-nostdin", "-i", path, "-ac", "1", "-ar", str(rate),

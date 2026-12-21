@@ -22,6 +22,7 @@ from .promptedit import EditError, PromptSession
 
 CACHE = fs.DEFAULT_CACHE
 IS_WINDOWS = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = {"30KV2": ("Sena 30K V2", hid30k.PID_30K_V2_APP),
           "30K": ("Sena 30K", hid30k.PID_30K_APP)}
@@ -127,6 +128,8 @@ class App:
         err = None
         if IS_WINDOWS:
             return windows_devices()
+        if IS_MAC:
+            return mac_devices()
         try:
             for d in devices.detect():
                 if not d.is_sena:
@@ -281,6 +284,75 @@ def windows_devices() -> dict:
                 "hidraw": [], "access": True, "firmware_bcd": None})
             d["hidraw"].append(path)
     except Exception as exc:                           # SetupAPI-Fehler o. ä.
+        err = str(exc)
+    return {"devices": list(found.values()), "error": err,
+            "udev": {"installed": [], "command": "", "rule_exists": False}}
+
+
+def _hex_id(value) -> Optional[int]:
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        import re
+        m = re.search(r"0x([0-9a-fA-F]{1,4})", value) or re.fullmatch(r"\s*(\d{1,5})\s*", value)
+        if m:
+            return int(m.group(1), 16 if value.strip().lower().startswith("0x") or "0x" in value else 10)
+    return None
+
+
+def parse_system_profiler(data) -> list[tuple[int, int, str]]:
+    """(VID, PID, Name) aller USB-Geräte aus ``system_profiler SPUSB…DataType -json``.
+
+    Sucht rekursiv nach Einträgen mit Hersteller- und Produkt-ID (Schlüsselnamen unterscheiden
+    sich zwischen macOS-Versionen, z. B. ``vendor_id`` oder ``USBDeviceKeyVendorID``).
+    """
+    out: list[tuple[int, int, str]] = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            vid = pid = None
+            for k, v in node.items():
+                kl = k.lower()
+                if "vendor" in kl and "id" in kl and vid is None:
+                    vid = _hex_id(v)
+                elif "product" in kl and "id" in kl and pid is None:
+                    pid = _hex_id(v)
+            if vid is not None and pid is not None:
+                out.append((vid, pid, str(node.get("_name", ""))))
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(data)
+    return out
+
+
+def mac_devices() -> dict:
+    """Sena-Geräte am Mac über system_profiler (Apple-Werkzeug, nichts wird geöffnet)."""
+    import json
+    import subprocess
+    from . import devices
+    found: dict[tuple[int, int], dict] = {}
+    err = None
+    try:
+        items: list[tuple[int, int, str]] = []
+        for kind in ("SPUSBHostDataType", "SPUSBDataType"):
+            proc = subprocess.run(["/usr/sbin/system_profiler", kind, "-json"],
+                                  capture_output=True, text=True, timeout=20)
+            if proc.returncode == 0 and proc.stdout.strip():
+                items = parse_system_profiler(json.loads(proc.stdout))
+                if items:
+                    break
+        for vid, pid, _name in items:
+            if vid != hid30k.VID_SENA:
+                continue
+            found.setdefault((vid, pid), {
+                "name": devices.model_name(vid, pid), "usb_id": f"{vid:04x}:{pid:04x}", "pid": pid,
+                "model": PID_TO_MODEL.get(pid),
+                "update_mode": pid in (hid30k.PID_30K_SUB, hid30k.PID_30K_V2_SUB),
+                "hidraw": [], "access": True, "firmware_bcd": None})
+    except Exception as exc:
         err = str(exc)
     return {"devices": list(found.values()), "error": err,
             "udev": {"installed": [], "command": "", "rule_exists": False}}

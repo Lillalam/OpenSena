@@ -80,7 +80,7 @@ def build() -> str:
     log("PyInstaller")
     sep = os.pathsep
     args = [
-        os.path.join(ROOT, "packaging", "windows", "sdm_gui.py"),
+        os.path.join(ROOT, "packaging", "sdm_gui.py"),
         "--name", APP, "--windowed", "--noconfirm", "--clean", "--icon", ico,
         "--paths", ROOT, "--collect-submodules", "sdm_linux",
         "--add-data", f"{os.path.join(ROOT, 'sdm_linux', 'data')}{sep}sdm_linux/data",

@@ -101,7 +101,7 @@ class Player(QObject):
 
     @staticmethod
     def backend() -> Optional[list[str]]:
-        for exe, args in (("pw-play", []), ("paplay", []), ("aplay", ["-q"])):
+        for exe, args in (("afplay", []), ("pw-play", []), ("paplay", []), ("aplay", ["-q"])):
             path = shutil.which(exe)
             if path:
                 return [path, *args]
@@ -122,7 +122,7 @@ class Player(QObject):
             return
         cmd = self.backend()
         if not cmd:
-            raise RuntimeError(_("No audio player found (pw-play, paplay or aplay)."))
+            raise RuntimeError(_("No audio player found (pw-play, paplay or aplay)."))  # macOS: afplay
         self.proc = subprocess.Popen([*cmd, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.key = key
         self.changed.emit(key)
@@ -648,7 +648,7 @@ class PromptsPage(QWidget):
         lay.addLayout(bar)
         hint = _("Tip: drag an audio file (WAV, MP3, OGG, FLAC …) onto a row. It is converted "
                  "to the headset's format and matched to the original volume.")
-        if not shutil.which("ffmpeg"):
+        if not vp.find_ffmpeg():
             hint += " " + _("Without ffmpeg only WAV files can be used.")
         lay.addWidget(QLabel(hint, objectName="muted", wordWrap=True))
 
@@ -920,7 +920,7 @@ class AboutPage(QWidget):
 
         f, c = card(_("System"))
         player = Player.backend()
-        ffmpeg = shutil.which("ffmpeg")
+        ffmpeg = vp.find_ffmpeg()
         lines = [
             f"Python {sys.version.split()[0]} · Qt {qVersion()} · {sys.platform}",
             _("Audio playback: {x}", x=os.path.basename(player[0]) if player else
@@ -1228,7 +1228,12 @@ def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selfte
     QApplication.setDesktopFileName(APP_ID)
     app = QApplication.instance() or QApplication([sys.argv[0], *(argv or [])])
     settings = QSettings()
-    i18n.set_language(lang or settings.value("language", "") or None)
+    chosen = lang or settings.value("language", "") or None
+    if chosen is None and i18n.env_language() is None and sys.platform != "win32":
+        # z. B. macOS: aus dem Finder gestartete Apps haben kein LANG → Systemsprache von Qt
+        ui = QLocale.system().uiLanguages()
+        chosen = "de" if ui and ui[0].lower().startswith("de") else "en"
+    i18n.set_language(chosen)
     if i18n.language() == "de":
         tr = QTranslator(app)
         if tr.load(QLocale(QLocale.Language.German), "qtbase", "_",

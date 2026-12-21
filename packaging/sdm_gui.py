@@ -1,4 +1,4 @@
-"""Startdatei des Windows-Programms (PyInstaller): öffnet das Qt-Fenster.
+"""Startdatei des Windows- und Mac-Programms (PyInstaller): öffnet das Qt-Fenster.
 
 Optionen: --lang en|de, --selftest (Fenster bauen, kurz laufen, beenden;
 Ergebnis zusätzlich in die Datei aus SDM_SELFTEST_OUT, da ohne Konsole).

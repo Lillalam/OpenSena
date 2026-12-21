@@ -1,132 +1,143 @@
 # SDM Linux
 
-**An unofficial, open-source companion app for Sena 30K motorcycle headsets – for Linux (and Windows).**
-Download the latest firmware straight from Sena, and replace the headset's voice prompts
-with your own sounds.
+**Your own voice prompts for the Sena 30K – and finally a Sena Device Manager for Linux.**
 
-🇩🇪 [Deutsche Anleitung](README.de.md)
+- 🎙️ **Custom voice prompts:** replace the headset's spoken announcements with any sound you like –
+  your own voice, a sound effect, a different language.
+- 🐧 **Made for Linux:** Sena's own Device Manager only exists for Windows and macOS. SDM Linux is a
+  native Linux app (AppImage) – and runs on **Windows and macOS** too.
+- ⬇️ **Latest firmware straight from Sena**, checked before use.
+
+Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
 ![SDM Linux – voice prompts](docs/screenshots/prompts-en.png)
 
 > [!IMPORTANT]
-> SDM Linux is **not** made by or affiliated with Sena Technologies.
-> **Installing firmware on the headset is disabled** in this version: the update procedure has
-> not yet been tested on a real headset. Everything else works on firmware *files* and never
+> SDM Linux is an **unofficial** project, not made by or affiliated with Sena Technologies.
+> **Installing firmware on the headset is disabled** in this version: the update procedure has not
+> yet been tested on a real headset. The app creates the customized firmware *file*; it never
 > writes to your headset.
 
-## What it can do
+## Your own voice prompts in three steps
 
-- **Latest firmware from Sena** – checks Sena's update server, downloads the newest firmware
-  for your model and verifies size and MD5 checksum.
-- **Look inside** – shows the firmware's modules (main program, voice prompts, second chip)
-  and their checksums.
-- **Custom voice prompts** – listen to every prompt, then drop in your own sound
-  (WAV, MP3, OGG, FLAC, …). It is converted to the headset's format (8 kHz IMA-ADPCM),
-  matched to the original volume and, if needed, shortened with a fade-out.
-- **Save a new firmware file** – all checksums are recalculated; the original stays untouched.
-- **Export** all prompts of a language as WAV files.
-- **Dry run** – shows step by step what a firmware update would send, without opening a device.
-- English and German, light and dark mode (follows your system).
+1. **Get the firmware** – the app downloads the latest firmware for your headset directly from
+   Sena's update server and checks it (size and MD5 checksum).
+2. **Replace prompts** – listen to each prompt with ▶ (94 per language on the 30K V2), then drag your own
+   audio file onto it or click **Replace …**. WAV, MP3, OGG, FLAC and more are converted
+   automatically to the headset's format (8 kHz IMA-ADPCM), matched to the original volume and –
+   if too long – shortened with a fade-out. *In all languages* replaces the prompt in every
+   language at once.
+3. **Save** – **Save new firmware …** writes a new `.img` file with all checksums recalculated.
+   The original stays untouched.
 
-| Model | Firmware files | Device detection | Installing firmware |
+Also included: export all prompts of a language as WAV files (handy as a starting point for your
+own recordings), a look inside the firmware (modules and checksums), a dry run of the update
+procedure, English and German, light and dark mode.
+
+| Headset | Custom prompts | Latest firmware from Sena | Installing on the headset |
 |---|---|---|---|
-| Sena 30K V2 (firmware 4.5.x) | ✅ | ✅ | 🔒 disabled (not tested yet) |
-| Sena 30K (firmware 3.x) | ✅ | ✅ | 🔒 disabled (not tested yet) |
-| Other Sena models | – | detected only | – |
+| Sena 30K V2 (firmware 4.5.x) | ✅ | ✅ | 🔒 not yet (untested) |
+| Sena 30K (firmware 3.x) | ✅ | ✅ | 🔒 not yet (untested) |
 
-## Download and start
+## Download
 
-1. Download **`SDM_Linux-…-x86_64.AppImage`** from the
-   [latest release](../../releases/latest).
-2. Make it executable: right-click → *Properties* → *Allow executing as program*, or
-   ```bash
-   chmod +x SDM_Linux-*-x86_64.AppImage
-   ```
-3. Double-click it. On the **About** page, *Add to application menu* creates a menu entry.
+Get the file for your system from the [latest release](../../releases/latest):
 
-**Requirements:** a 64-bit PC (x86_64) with a Linux distribution from 2022 or newer
-(glibc 2.34+: Ubuntu 22.04, Debian 12, Fedora 36, Linux Mint 21, Arch/Manjaro/CachyOS,
-openSUSE Tumbleweed, …).
-Optional: `ffmpeg` for MP3/OGG/FLAC (without it, only WAV files can be used).
+| System | File | How to start |
+|---|---|---|
+| **Linux** (x86_64, distributions from 2022 on) | `SDM_Linux-…-x86_64.AppImage` | make executable, double-click |
+| **Windows** 10/11 (64-bit) | `SDM_Linux-…-windows-x64.zip` | unzip, start `SDM Linux.exe` |
+| **macOS** (Apple silicon, M1 and newer) | `SDM_Linux-…-macos-arm64.dmg` | open, drag the app to *Applications* |
+
+For MP3/OGG/FLAC you need **ffmpeg** (Linux: package manager, Windows: `winget install ffmpeg`,
+macOS: `brew install ffmpeg`). Without it, WAV files work.
+
+### Linux
+
+```bash
+chmod +x SDM_Linux-*-x86_64.AppImage
+./SDM_Linux-*-x86_64.AppImage
+```
+Or right-click → *Properties* → *Allow executing as program*. On the **About** page,
+*Add to application menu* creates a menu entry. Needs glibc 2.34 or newer (Ubuntu 22.04,
+Debian 12, Fedora 36, Linux Mint 21, Arch/Manjaro/CachyOS, openSUSE Tumbleweed, …).
+
+To talk to a connected headset, the app asks once for your password to install a small USB access
+rule (`/etc/udev/rules.d/60-sdm-linux.rules`) – button **Allow access …** on the start page.
 
 <details>
 <summary>The AppImage does not start?</summary>
 
 - Start it from a terminal to see the error message.
 - If FUSE is missing, run it with `--appimage-extract-and-run`, or install `fuse3` (or `fuse`/`libfuse2`).
-- On X11 sessions with Ubuntu/Debian, Qt needs `libxcb-cursor0`:
-  ```bash
-  sudo apt install libxcb-cursor0
-  ```
+- On X11 sessions with Ubuntu/Debian, Qt needs `libxcb-cursor0`: `sudo apt install libxcb-cursor0`
 </details>
 
-## Using it
+### Windows
 
-1. **Start** – connect the headset with a USB *data* cable and switch it on. The first time,
-   click **Allow access …**: Linux only lets administrators talk to USB devices directly, and a
-   small rule (`/etc/udev/rules.d/60-sdm-linux.rules`) fixes that once. You are asked for your
-   password.
-2. **Firmware** – choose the language and click **Download**. Already downloaded firmware is
-   kept in `~/.cache/sdm-linux` and checked again instead of downloaded twice.
-3. **Voice prompts** – press ▶ to listen, then **Replace …** or drag an audio file onto a row.
-   With *In all languages*, the same sound replaces that prompt in every language.
-   **Save new firmware …** writes a new `.img` file.
+Unzip and start **`SDM Linux.exe`** – no installation needed.
+
+> [!NOTE]
+> The program is **not signed**. Windows SmartScreen warns the first time:
+> *More info* → *Run anyway*.
+
+### macOS
+
+Open the `.dmg` and drag **SDM Linux** to *Applications*.
+
+> [!NOTE]
+> The app is **not notarized by Apple**. macOS blocks it on first start: open
+> *System Settings* → *Privacy & Security* and click **Open Anyway** at the bottom
+> (older macOS: right-click the app → *Open*). Builds are for Apple silicon (M1 and newer).
 
 ## Command line
 
-The AppImage also contains the command-line tool:
+The Linux AppImage also contains the command-line tool:
 
 ```bash
 ./SDM_Linux-*-x86_64.AppImage --help
-./SDM_Linux-*-x86_64.AppImage update --check --model 30KV2   # newest version on Sena's server
+./SDM_Linux-*-x86_64.AppImage update --check --model 30KV2      # newest version on Sena's server
 ./SDM_Linux-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang EN
 ```
 
 Details (in German): [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
 
-## Windows
-
-There is also a Windows version (Windows 10/11, 64-bit): download
-**`SDM_Linux-…-windows-x64.zip`** from the [latest release](../../releases/latest), unzip it and
-start **`SDM Linux.exe`** – no installation needed.
-
-> [!NOTE]
-> The Windows program is **not signed**. Windows SmartScreen warns the first time you start it:
-> click *More info* → *Run anyway*. For MP3/OGG/FLAC prompts install ffmpeg
-> (`winget install ffmpeg`); without it, only WAV files can be used.
-
-macOS is not supported yet.
-
 ## Building from source
 
 ```bash
-git clone <this repository> && cd sdm-linux
+git clone https://github.com/Lillalam/SDM-Linux.git && cd SDM-Linux
 python3 -m venv .venv && .venv/bin/pip install PySide6-Essentials==6.12.1
 .venv/bin/python -m sdm_linux gui                       # start the app
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests
 python3 tools/i18n_check.py                             # translations complete?
-python3 tools/build_appimage.py                         # → dist/SDM_Linux-<version>-x86_64.AppImage
 ```
 
-The Windows program is built on Windows (or under Wine with a Windows Python) with
-`python tools/build_windows.py` after `pip install PySide6-Essentials==6.12.1 pyinstaller==6.22.3`.
-GitHub Actions builds both and attaches them to a release when a tag `v*` is pushed.
+| Package | Command | Runs on |
+|---|---|---|
+| Linux AppImage | `python3 tools/build_appimage.py` | x86_64 Linux |
+| Windows ZIP | `python tools/build_windows.py` | Windows (or Wine with a Windows Python) |
+| macOS DMG | `python3 tools/build_macos.py` | macOS |
 
-The build script downloads pinned, checksum-verified versions of Python
+Windows and macOS builds need `pip install PySide6-Essentials==6.12.1 pyinstaller==6.22.3`.
+GitHub Actions builds all three and attaches them to a release when a tag `v*` is pushed.
+The AppImage script downloads pinned, checksum-verified versions of Python
 ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)),
 [appimagetool](https://github.com/AppImage/appimagetool) and the AppImage runtime.
-Without PySide6, `python3 -m sdm_linux gui` opens a browser-based interface that needs only the
-Python standard library.
 
 Translations live in [`sdm_linux/locale_de.py`](sdm_linux/locale_de.py) (English source text →
 German). New languages are welcome.
 
+## Related projects
+
+- [SenaFirmwareUtils](https://github.com/masterX244/SenaFirmwareUtils) by masterX244 – Java command-line
+  tools that take apart and rebuild Sena firmware, including voice prompts. Thanks for the groundwork!
+
 ## Safety
 
-- Never interrupt a firmware update, use a fully charged headset and connect it directly
-  (no hub, no VM).
-- Custom firmware is used at your own risk and may void your warranty.
 - Keep the original firmware file.
+- Custom firmware is used at your own risk and may void your warranty.
+- Once installing is enabled: never interrupt an update, use a charged headset and connect it
+  directly (no hub, no virtual machine).
 
 ## Legal
 

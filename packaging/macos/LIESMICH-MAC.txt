@@ -1,0 +1,26 @@
+SDM Linux für macOS / SDM Linux for macOS
+=========================================
+
+DEUTSCH
+- "SDM Linux" in den Ordner "Programme" ziehen und starten.
+- Für Macs mit Apple-Chip (M1 und neuer).
+- Die App ist NICHT bei Apple signiert/notarisiert. Beim ersten Start blockiert macOS sie:
+  Systemeinstellungen -> Datenschutz & Sicherheit -> unten "Dennoch öffnen".
+  (Ältere macOS-Versionen: Rechtsklick auf die App -> "Öffnen" -> "Öffnen".)
+- Für MP3/OGG/FLAC als Ansage: ffmpeg installieren ("brew install ffmpeg").
+  Ohne ffmpeg gehen nur WAV-Dateien.
+- Firmware-Ablage: ~/Library/Caches/sdm-linux
+- Das Aufspielen auf das Headset ist gesperrt (noch nicht getestet).
+- Inoffiziell, keine Verbindung zu Sena Technologies.
+
+ENGLISH
+- Drag "SDM Linux" into the Applications folder and start it.
+- For Macs with Apple silicon (M1 and newer).
+- The app is NOT signed/notarized by Apple. macOS blocks it on first start:
+  System Settings -> Privacy & Security -> "Open Anyway" at the bottom.
+  (Older macOS: right-click the app -> "Open" -> "Open".)
+- For MP3/OGG/FLAC prompts install ffmpeg ("brew install ffmpeg").
+  Without ffmpeg only WAV files can be used.
+- Firmware cache: ~/Library/Caches/sdm-linux
+- Installing firmware on the headset is disabled (not tested yet).
+- Unofficial, not affiliated with Sena Technologies.

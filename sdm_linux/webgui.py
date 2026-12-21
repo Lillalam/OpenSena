@@ -145,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
                 "cache": [{k: v for k, v in c.items() if k != "mtime"} for c in app.cached_images()],
                 "languages": {k: vp.LANGUAGES.get(k, k) for k in (s.languages() if s else [])},
                 "server_languages": list(fs.LANGUAGES),
-                "ffmpeg": bool(shutil.which("ffmpeg")),
+                "ffmpeg": bool(vp.find_ffmpeg()),
                 "flash_enabled": False,
             })
         if method == "POST" and name == "model":

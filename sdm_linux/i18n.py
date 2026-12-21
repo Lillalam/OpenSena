@@ -12,13 +12,21 @@ SUPPORTED = ("en", "de")
 _lang: str | None = None
 
 
-def detect() -> str:
+def env_language() -> str | None:
+    """Sprache aus LANGUAGE/LC_ALL/LC_MESSAGES/LANG oder None, wenn nichts gesetzt ist."""
     for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
         val = os.environ.get(var, "")
         if not val or val in ("C", "POSIX"):
             continue
         first = val.split(":")[0].lower()
         return "de" if first.startswith("de") else "en"
+    return None
+
+
+def detect() -> str:
+    env = env_language()
+    if env:
+        return env
     if sys.platform == "win32":                      # Windows setzt kein LANG
         try:
             import ctypes
