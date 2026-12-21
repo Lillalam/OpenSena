@@ -1,0 +1,38 @@
+# udev-Regeln für sdm-linux (inoffizieller Sena Device Manager für Linux)
+#
+# Installation (einmalig, als root):
+#   sudo install -m 0644 udev/60-sdm-linux.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+# Danach das Headset ab- und wieder anstecken.
+#
+# TAG+="uaccess" gibt dem an der lokalen Sitzung angemeldeten Nutzer (systemd-
+# logind) Lese-/Schreibzugriff auf die Gerätedatei – ohne root, ohne Gruppe.
+# Die Datei muss vor 73-seat-late.rules einsortiert werden (daher "60-").
+
+ACTION=="remove", GOTO="sdm_linux_end"
+
+# --- Sena Technologies (VID 092b): alle Modelle, Normal- und DFU-Modus -------
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="092b", TAG+="uaccess"
+
+# --- CSR BlueCore im DFU-Modus (0a12:ffff) – manche Geräte melden sich beim
+#     Firmware-Update so. Generische CSR-Dongles (0a12:0001) bleiben unberührt.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0a12", ATTR{idProduct}=="ffff", TAG+="uaccess"
+
+# --- HID-basierte Sena-Modelle (Reserve, /dev/hidraw*) ------------------------
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="092b", TAG+="uaccess"
+
+# --- btusb -------------------------------------------------------------------
+# Meldet sich ein Sena-Gerät mit Bluetooth-Interfaces (Klasse e0/01/01), bindet
+# der Kernel automatisch btusb daran (es erscheint z. B. als hci1). sdm-linux
+# löst den Treiber bei Bedarf selbst (libusb detach) und bindet ihn danach
+# wieder an – dafür reicht die uaccess-Regel oben.
+#
+# Wer btusb für Sena-Geräte DAUERHAFT vermeiden will, entfernt das '#' vor der
+# folgenden Regel. Sie trennt btusb nur von Interfaces mit Sena-VID wieder ab;
+# der eingebaute Bluetooth-Adapter des Rechners bleibt unberührt.
+# NICHT "blacklist btusb" verwenden – das würde auch das interne Bluetooth
+# des Rechners abschalten.
+#
+#ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", DRIVER=="btusb", ATTRS{idVendor}=="092b", RUN+="/bin/sh -c 'echo -n %k > /sys/bus/usb/drivers/btusb/unbind'"
+
+LABEL="sdm_linux_end"

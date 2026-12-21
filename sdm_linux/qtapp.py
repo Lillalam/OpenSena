@@ -1,0 +1,1270 @@
+"""SDM Linux – Desktop-App (Qt / PySide6).
+
+Start: ``python -m sdm_linux gui`` (ohne PySide6 → Browser-Oberfläche).
+Aufbau: Seitenleiste mit Start (Checkliste), Firmware, Ansagen, Info.
+Die Logik steckt in appcore/promptedit/firmware_server/hid30k; hier nur Oberfläche.
+Es wird nie etwas auf das Headset geschrieben (Aufspielen gesperrt).
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Callable, Optional
+
+from PySide6.QtCore import (QLibraryInfo, QLocale, QObject, QProcess, QSettings, QSize, Qt, QThread,
+                            QTimer, QTranslator, Signal, qVersion)
+from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
+    QPushButton, QScrollArea, QSlider, QStackedWidget, QTableWidget,
+    QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
+)
+
+from . import __version__, appcore, i18n, vp
+from . import firmware_server as fs
+from .i18n import _, num
+
+APP_NAME = "SDM Linux"
+APP_ID = "sdm-linux"                       # .desktop-Name / Wayland-App-ID
+REPO_URL = "https://github.com/Lillalam/SDM-Linux"
+ICON_PATH = os.path.join(appcore.DATA, "sdm-linux.svg")
+ACCENT = "#0f766e"
+IS_LINUX = sys.platform.startswith("linux")
+
+#: Server-Sprachen (Index-Schlüssel) -> Anzeigename (übersetzt)
+SERVER_LANG_NAMES = {
+    "English": "English", "French": "French", "Spanish": "Spanish", "Italian": "Italian",
+    "German": "German", "Korean": "Korean", "Japanese": "Japanese", "Dutch": "Dutch",
+    "Russian": "Russian", "Chinese": "Chinese", "Finnish": "Finnish",
+}
+#: Ordnerkürzel in vp.bin -> englischer Sprachname
+PROMPT_LANG_NAMES = {
+    "EN": "English", "GM": "German", "FR": "French", "SP": "Spanish", "IT": "Italian",
+    "KR": "Korean", "JP": "Japanese", "DC": "Dutch", "RS": "Russian", "CN": "Chinese",
+    "FN": "Finnish",
+}
+
+
+# =============================================================================
+# Hintergrundarbeit
+# =============================================================================
+class Task(QThread):
+    """Führt fn(report) im Hintergrund aus; report(obj) sendet Fortschritt."""
+    done = Signal(object)
+    failed = Signal(str)
+    progressed = Signal(object)
+
+    def __init__(self, fn: Callable, parent: QObject):
+        super().__init__(parent)
+        self.fn = fn
+
+    def run(self):
+        try:
+            self.done.emit(self.fn(self.progressed.emit))
+        except Exception as exc:                          # an die Oberfläche melden
+            self.failed.emit(str(exc) or type(exc).__name__)
+
+
+def run_task(owner: QObject, fn: Callable, done=None, failed=None, progress=None) -> Task:
+    t = Task(fn, owner)
+    if done:
+        t.done.connect(done)
+    if failed:
+        t.failed.connect(failed)
+    if progress:
+        t.progressed.connect(progress)
+    tasks = owner.__dict__.setdefault("_tasks", set())
+    tasks.add(t)
+    t.finished.connect(lambda: tasks.discard(t))
+    t.start()
+    return t
+
+
+# =============================================================================
+# Abspielen (ohne QtMultimedia: pw-play/paplay/aplay bzw. winsound)
+# =============================================================================
+class Player(QObject):
+    changed = Signal(object)                              # Schlüssel oder None
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.proc: Optional[subprocess.Popen] = None
+        self.key = None
+        self.tmpdir = tempfile.mkdtemp(prefix="sdm-linux-audio-")
+        self.timer = QTimer(self, interval=200)
+        self.timer.timeout.connect(self._poll)
+
+    @staticmethod
+    def backend() -> Optional[list[str]]:
+        for exe, args in (("pw-play", []), ("paplay", []), ("aplay", ["-q"])):
+            path = shutil.which(exe)
+            if path:
+                return [path, *args]
+        return None
+
+    def play(self, key, wav: bytes) -> None:
+        self.stop()
+        path = os.path.join(self.tmpdir, "preview.wav")
+        with open(path, "wb") as fh:
+            fh.write(wav)
+        if sys.platform == "win32":
+            import winsound
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
+            self.key = key
+            self.changed.emit(key)
+            dur_ms = int(1000 * max(0, len(wav) - 44) / (2 * vp.RATE)) + 200
+            QTimer.singleShot(dur_ms, lambda: self._finished(key))
+            return
+        cmd = self.backend()
+        if not cmd:
+            raise RuntimeError(_("No audio player found (pw-play, paplay or aplay)."))
+        self.proc = subprocess.Popen([*cmd, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.key = key
+        self.changed.emit(key)
+        self.timer.start()
+
+    def _finished(self, key):
+        if self.key == key:
+            self.key = None
+            self.changed.emit(None)
+
+    def _poll(self):
+        if self.proc is not None and self.proc.poll() is not None:
+            self.proc = None
+            self.timer.stop()
+            self._finished(self.key)
+
+    def stop(self) -> None:
+        if sys.platform == "win32" and self.key is not None:
+            import winsound
+            winsound.PlaySound(None, 0)
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.terminate()
+        self.proc = None
+        self.timer.stop()
+        if self.key is not None:
+            self.key = None
+            self.changed.emit(None)
+
+    def cleanup(self):
+        self.stop()
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+
+# =============================================================================
+# Bausteine
+# =============================================================================
+def card(title: Optional[str] = None, subtitle: Optional[str] = None) -> tuple[QFrame, QVBoxLayout]:
+    f = QFrame(objectName="card")
+    lay = QVBoxLayout(f)
+    lay.setContentsMargins(18, 16, 18, 16)
+    lay.setSpacing(10)
+    if title:
+        lay.addWidget(QLabel(title, objectName="h2"))
+    if subtitle:
+        s = QLabel(subtitle, objectName="muted", wordWrap=True)
+        lay.addWidget(s)
+    return f, lay
+
+
+def primary(text: str) -> QPushButton:
+    b = QPushButton(text, objectName="primary")
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    return b
+
+
+def page_scroll(inner: QWidget) -> QScrollArea:
+    sa = QScrollArea()
+    sa.setWidgetResizable(True)
+    sa.setFrameShape(QFrame.Shape.NoFrame)
+    sa.setWidget(inner)
+    return sa
+
+
+#: Eigene Symbole (24er-Raster, Linien) – unabhängig vom Symbolthema der Distribution
+ICONS = {
+    "start": '<path d="M3 11l9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+    "firmware": '<rect x="6" y="6" width="12" height="12" rx="2"/>'
+                '<path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>',
+    "prompts": '<path d="M4 9h3.5L13 4.5v15L7.5 15H4z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
+    "about": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r=".6"/>',
+    "folder": '<path d="M3 6.5h6l2 2h10V19H3z"/>',
+    "play": '<path d="M8 5.5l10.5 6.5L8 18.5z" fill="{c}"/>',
+    "stop": '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="{c}"/>',
+    "undo": '<path d="M9 13.5L4.5 9 9 4.5"/><path d="M4.5 9H14a5.5 5.5 0 0 1 0 11h-3"/>',
+}
+
+
+def icon(name: str, color: Optional[str] = None) -> QIcon:
+    if color is None:
+        color = QApplication.palette().color(QPalette.ColorRole.WindowText).name()
+    body = ICONS[name].replace("{c}", color)
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="64" height="64" '
+           f'fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" '
+           f'stroke-linejoin="round">{body}</svg>')
+    pm = QPixmap()
+    pm.loadFromData(svg.encode(), "SVG")
+    return QIcon(pm)
+
+
+def mb(n: int) -> str:
+    return f"{num(n / 1048576, 2)} MB"
+
+
+class StatusDot(QLabel):
+    COLORS = {"ok": "#15803d", "todo": "#64748b", "warn": "#b45309"}
+    GLYPHS = {"ok": "✓", "todo": "•", "warn": "!"}
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(30, 30)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.set("todo")
+
+    def set(self, state: str):
+        self.setText(self.GLYPHS[state])
+        self.setStyleSheet(f"background:{self.COLORS[state]};color:white;border-radius:15px;"
+                           "font-weight:700;font-size:14pt;")
+
+
+class StepRow(QWidget):
+    def __init__(self, title: str):
+        super().__init__()
+        g = QGridLayout(self)
+        g.setContentsMargins(0, 6, 0, 6)
+        g.setHorizontalSpacing(14)
+        self.dot = StatusDot()
+        self.title = QLabel(title, objectName="h3")
+        self.detail = QLabel("", objectName="muted", wordWrap=True)
+        self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.button = QPushButton()
+        self.button.hide()
+        g.addWidget(self.dot, 0, 0, 2, 1, Qt.AlignmentFlag.AlignTop)
+        g.addWidget(self.title, 0, 1)
+        g.addWidget(self.detail, 1, 1)
+        g.addWidget(self.button, 0, 2, 2, 1, Qt.AlignmentFlag.AlignVCenter)
+        g.setColumnStretch(1, 1)
+
+    def update_state(self, state: str, detail: str, button: Optional[str] = None):
+        self.dot.set(state)
+        self.detail.setText(detail)
+        self.button.setVisible(bool(button))
+        if button:
+            self.button.setText(button)
+
+
+# =============================================================================
+# Seite: Start
+# =============================================================================
+class StartPage(QWidget):
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(16)
+
+        head = QHBoxLayout()
+        icon = QLabel()
+        icon.setPixmap(QIcon(ICON_PATH).pixmap(56, 56))
+        head.addWidget(icon)
+        tl = QVBoxLayout()
+        tl.addWidget(QLabel(APP_NAME, objectName="h1"))
+        tl.addWidget(QLabel(_("Firmware and voice prompts for Sena 30K headsets – unofficial"),
+                            objectName="muted"))
+        head.addLayout(tl, 1)
+        lay.addLayout(head)
+
+        f, c = card(_("Headset model"))
+        row = QHBoxLayout()
+        self.model = QComboBox()
+        for key, (name, _pid) in appcore.MODELS.items():
+            self.model.addItem(name, key)
+        row.addWidget(self.model)
+        row.addWidget(QLabel(_("Chosen automatically when a headset is connected."), objectName="muted"), 1)
+        c.addLayout(row)
+        lay.addWidget(f)
+
+        f, c = card(_("Getting started"))
+        self.step_dev = StepRow(_("1. Connect the headset"))
+        self.step_acc = StepRow(_("2. Allow USB access"))
+        self.step_fw = StepRow(_("3. Get the latest firmware"))
+        for s in (self.step_dev, self.step_acc, self.step_fw):
+            c.addWidget(s)
+        lay.addWidget(f)
+
+        note = QLabel("🔒 " + _("Writing firmware to the headset is disabled in this version. "
+                                "You can download and check firmware, change voice prompts and "
+                                "save a new firmware file."), objectName="muted", wordWrap=True)
+        lay.addWidget(note)
+        lay.addStretch(1)
+
+        self.model.currentIndexChanged.connect(self._model_changed)
+        self.step_acc.button.clicked.connect(win.setup_access)
+        self.step_fw.button.clicked.connect(win.download_latest)
+        self.step_dev.button.clicked.connect(win.refresh_devices)
+
+    def _model_changed(self):
+        key = self.model.currentData()
+        if key and key != self.win.core.model:
+            self.win.set_model(key)
+
+    def refresh(self):
+        core, info = self.win.core, self.win.dev_info
+        i = self.model.findData(core.model)
+        if i >= 0 and i != self.model.currentIndex():
+            self.model.blockSignals(True)
+            self.model.setCurrentIndex(i)
+            self.model.blockSignals(False)
+        devs = (info or {}).get("devices", [])
+        if info is None:
+            self.step_dev.update_state("todo", _("Searching …"))
+        elif devs:
+            d = devs[0]
+            extra = " · " + _("in update mode") if d["update_mode"] else ""
+            self.step_dev.update_state("ok", f"{d['name']} (USB {d['usb_id']}){extra}")
+        else:
+            self.step_dev.update_state(
+                "todo", _("Switch the headset on and connect it with a USB data cable "
+                          "(a charge-only cable will not work)."), _("Search again"))
+        if not IS_LINUX:
+            self.step_acc.update_state("ok", _("Not needed on this system."))
+        else:
+            installed = bool((info or {}).get("udev", {}).get("installed"))
+            if devs and all(d["access"] for d in devs):
+                self.step_acc.update_state("ok", _("The headset can be used without administrator rights."))
+            elif installed and devs:
+                self.step_acc.update_state("warn", _("The access rule is installed. Unplug the headset "
+                                                     "and plug it in again."))
+            elif installed:
+                self.step_acc.update_state("ok", _("The access rule is installed."))
+            else:
+                self.step_acc.update_state(
+                    "todo", _("Linux only lets administrators talk to USB devices directly. "
+                              "A small rule fixes that once; you will be asked for your password."),
+                    _("Allow access …"))
+        fw = core.session.info() if core.session else None
+        if fw:
+            self.step_fw.update_state("ok", _("{file} loaded (version {version}).",
+                                              file=fw["file"], version=fw["version"] or "–"))
+        else:
+            self.step_fw.update_state("todo", _("Downloads the newest firmware directly from Sena "
+                                                "and checks it."), _("Download"))
+
+
+# =============================================================================
+# Seite: Firmware
+# =============================================================================
+class FirmwarePage(QWidget):
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(16)
+        lay.addWidget(QLabel(_("Firmware"), objectName="h1"))
+
+        f, c = card(_("Latest firmware from Sena"),
+                    _("Checked and downloaded directly from Sena's update server."))
+        row = QHBoxLayout()
+        row.addWidget(QLabel(_("Language:")))
+        self.lang = QComboBox()
+        for key in fs.LANGUAGES:
+            self.lang.addItem(_(SERVER_LANG_NAMES.get(key, key)), key)
+        self.lang.setCurrentIndex(max(0, self.lang.findData(
+            win.settings.value("server_language", "German" if i18n.language() == "de" else "English"))))
+        row.addWidget(self.lang)
+        self.check_btn = QPushButton(_("Check for updates"))
+        self.dl_btn = primary(_("Download"))
+        row.addWidget(self.check_btn)
+        row.addWidget(self.dl_btn)
+        row.addStretch(1)
+        c.addLayout(row)
+        self.check_out = QLabel("", wordWrap=True)
+        self.check_out.hide()
+        c.addWidget(self.check_out)
+        self.prog = QProgressBar()
+        self.prog.setRange(0, 100)
+        self.prog.hide()
+        c.addWidget(self.prog)
+        lay.addWidget(f)
+
+        f, c = card(_("Loaded firmware"))
+        self.info = QLabel("", wordWrap=True)
+        self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        c.addWidget(self.info)
+        self.mods = QTableWidget(0, 4)
+        self.mods.setHorizontalHeaderLabels([_("Module"), _("Role"), _("Size"), _("Checksum")])
+        self.mods.verticalHeader().hide()
+        self.mods.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.mods.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.mods.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        c.addWidget(self.mods)
+        row = QHBoxLayout()
+        self.open_btn = QPushButton(icon("folder"), _("Open file …"))
+        row.addWidget(self.open_btn)
+        row.addSpacing(16)
+        row.addWidget(QLabel(_("Recently used:")))
+        self.cache = QComboBox()
+        self.cache.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        row.addWidget(self.cache)
+        self.cache_btn = QPushButton(_("Load"))
+        row.addWidget(self.cache_btn)
+        row.addStretch(1)
+        c.addLayout(row)
+        lay.addWidget(f)
+
+        f, c = card(_("Install on the headset"),
+                    _("The dry run shows step by step what an update would send. "
+                      "No device is opened."))
+        row = QHBoxLayout()
+        self.plan_btn = QPushButton(_("Show dry run …"))
+        self.flash_btn = QPushButton("🔒 " + _("Install"))
+        self.flash_btn.setEnabled(False)
+        self.flash_btn.setToolTip(_("Disabled until the update has been tested on a real headset."))
+        row.addWidget(self.plan_btn)
+        row.addWidget(self.flash_btn)
+        row.addStretch(1)
+        c.addLayout(row)
+        c.addWidget(QLabel(_("Disabled until the update has been tested on a real headset."),
+                           objectName="muted", wordWrap=True))
+        lay.addWidget(f)
+        lay.addStretch(1)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(page_scroll(inner))
+
+        self.check_btn.clicked.connect(self.check)
+        self.dl_btn.clicked.connect(win.download_latest)
+        self.open_btn.clicked.connect(self.open_file)
+        self.cache_btn.clicked.connect(self.load_cached)
+        self.plan_btn.clicked.connect(self.show_plan)
+        self.lang.currentIndexChanged.connect(
+            lambda: win.settings.setValue("server_language", self.lang.currentData()))
+
+    def say(self, text: str) -> None:
+        self.check_out.setText(text)
+        self.check_out.setVisible(bool(text))
+
+    def server_language(self) -> str:
+        return self.lang.currentData()
+
+    def refresh(self):
+        core = self.win.core
+        fw = core.session.info() if core.session else None
+        if not fw:
+            self.info.setText(_("No firmware loaded yet."))
+            self.mods.setRowCount(0)
+        else:
+            model = next((v[0] for v in appcore.MODELS.values() if v[1] == fw["model_pid"]),
+                         _("unknown"))
+            per = next(iter(fw["prompts_per_language"].values()), 0)
+            self.info.setText(
+                f"<b>{fw['file']}</b> ({mb(fw['size'])})<br>"
+                + _("Version {v} · {model} · {n} languages × {p} voice prompts",
+                    v=fw["version"] or "–", model=model, n=len(fw["languages"]), p=per))
+            self.mods.setRowCount(len(fw["modules"]))
+            for r, m in enumerate(fw["modules"]):
+                for col, text in enumerate((m["name"], m["role"], mb(m["size"]),
+                                            "✓ MD5" if m["md5_ok"] else "✗")):
+                    self.mods.setItem(r, col, QTableWidgetItem(text))
+        self.mods.setFixedHeight(self.mods.horizontalHeader().height() + 4
+                                 + sum(self.mods.rowHeight(r) for r in range(self.mods.rowCount())))
+        self.cache.clear()
+        for item in core.cached_images():
+            label = item["file"] + (f"  ({_('own')})" if item["uploaded"] else "")
+            self.cache.addItem(label, item["path"])
+            if fw and fw["path"] == item["path"]:
+                self.cache.setCurrentIndex(self.cache.count() - 1)
+        self.cache_btn.setEnabled(self.cache.count() > 0)
+
+    def check(self):
+        model, lang = self.win.core.model, self.server_language()
+        self.say(_("Asking Sena's server …"))
+        self.check_btn.setEnabled(False)
+
+        def done(r):
+            self.check_btn.setEnabled(True)
+            fw = self.win.core.session.info() if self.win.core.session else None
+            have = fw and fw["file"] == r["file"]
+            self.say(
+                _("Newest version: <b>{v}</b> ({file})", v=r["version"], file=r["file"])
+                + ("  ✓ " + _("already loaded") if have else ""))
+
+        def failed(msg):
+            self.check_btn.setEnabled(True)
+            self.say("")
+            self.win.error(_("Could not reach Sena's update server."), msg)
+        run_task(self, lambda report: self.win.core.check(model, lang), done, failed)
+
+    def open_file(self):
+        path, _f = QFileDialog.getOpenFileName(self, _("Open firmware file"), os.path.expanduser("~"),
+                                               _("Sena firmware (*.img);;All files (*)"))
+        if path:
+            self.win.load_firmware(path)
+
+    def load_cached(self):
+        path = self.cache.currentData()
+        if path:
+            self.win.load_firmware(path)
+
+    def show_plan(self):
+        try:
+            p = self.win.core.plan()
+        except appcore.AppError as exc:
+            return self.win.error(str(exc))
+        dlg = QDialog(self)
+        dlg.setWindowTitle(_("Dry run"))
+        dlg.resize(760, 520)
+        v = QVBoxLayout(dlg)
+        if p["supported"]:
+            v.addWidget(QLabel(_("{n} steps · no device is opened. Installing is still disabled.",
+                                 n=len(p["steps"])), wordWrap=True))
+            text = "\n".join(f"{i:2}. {s}" for i, s in enumerate(p["steps"], 1))
+        else:
+            v.addWidget(QLabel(_("This firmware cannot be installed yet:"), wordWrap=True))
+            text = p.get("message", "")
+        box = QPlainTextEdit(text, readOnly=True)
+        v.addWidget(box)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(dlg.reject)
+        v.addWidget(bb)
+        dlg.exec()
+
+
+# =============================================================================
+# Seite: Ansagen
+# =============================================================================
+class PromptTable(QTableWidget):
+    fileDropped = Signal(int, str)
+
+    def __init__(self):
+        super().__init__(0, 5)
+        self.setAcceptDrops(True)
+        self.viewport().setAcceptDrops(True)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DropOnly)
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.verticalHeader().hide()
+        self.verticalHeader().setDefaultSectionSize(44)
+        self.setShowGrid(False)
+        self.setAlternatingRowColors(True)
+
+    def _row(self, e) -> int:
+        return self.rowAt(e.position().toPoint().y())
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dragMoveEvent(self, e):
+        row = self._row(e)
+        if e.mimeData().hasUrls() and row >= 0:
+            self.selectRow(row)
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dropEvent(self, e):
+        row = self._row(e)
+        urls = e.mimeData().urls()
+        if row >= 0 and urls and urls[0].isLocalFile():
+            e.acceptProposedAction()
+            self.fileDropped.emit(row, urls[0].toLocalFile())
+
+
+class PromptsPage(QWidget):
+    AUDIO_FILTER = "Audio (*.wav *.mp3 *.ogg *.oga *.opus *.flac *.m4a *.aac);;All files (*)"
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        self.rows: list[dict] = []
+        self.lang_code: Optional[str] = None
+        self.stack = QStackedWidget()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self.stack)
+
+        # Leerzustand
+        empty = QWidget()
+        ev = QVBoxLayout(empty)
+        ev.addStretch(1)
+        t = QLabel(_("No firmware loaded"), objectName="h2", alignment=Qt.AlignmentFlag.AlignCenter)
+        ev.addWidget(t)
+        ev.addWidget(QLabel(_("Download the latest firmware first or open an .img file."),
+                            objectName="muted", alignment=Qt.AlignmentFlag.AlignCenter))
+        b = primary(_("Go to firmware"))
+        b.clicked.connect(lambda: win.goto(1))
+        h = QHBoxLayout()
+        h.addStretch(1)
+        h.addWidget(b)
+        h.addStretch(1)
+        ev.addLayout(h)
+        ev.addStretch(2)
+        self.stack.addWidget(empty)
+
+        # Inhalt
+        main = QWidget()
+        lay = QVBoxLayout(main)
+        lay.setContentsMargins(28, 24, 28, 16)
+        lay.setSpacing(12)
+        lay.addWidget(QLabel(_("Voice prompts"), objectName="h1"))
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel(_("Language:")))
+        self.lang = QComboBox()
+        self.lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        bar.addWidget(self.lang)
+        self.search = QLineEdit(placeholderText=_("Search number"))
+        self.search.setClearButtonEnabled(True)
+        self.search.setFixedWidth(150)
+        bar.addWidget(self.search)
+        bar.addStretch(1)
+        lay.addLayout(bar)
+        bar = QHBoxLayout()
+        self.trim = QCheckBox(_("Shorten sounds that are too long"), checked=True)
+        self.trim.setToolTip(_("A sound longer than the original is faded out at the end."))
+        self.all_langs = QCheckBox(_("In all languages"))
+        bar.addWidget(self.trim)
+        bar.addSpacing(8)
+        bar.addWidget(self.all_langs)
+        bar.addSpacing(24)
+        bar.addWidget(QLabel(_("Volume:")))
+        self.gain = QSlider(Qt.Orientation.Horizontal, minimum=-12, maximum=12, value=0)
+        self.gain.setFixedWidth(110)
+        self.gain_lbl = QLabel("0 dB")
+        self.gain_lbl.setMinimumWidth(44)
+        bar.addWidget(self.gain)
+        bar.addWidget(self.gain_lbl)
+        bar.addStretch(1)
+        lay.addLayout(bar)
+        hint = _("Tip: drag an audio file (WAV, MP3, OGG, FLAC …) onto a row. It is converted "
+                 "to the headset's format and matched to the original volume.")
+        if not shutil.which("ffmpeg"):
+            hint += " " + _("Without ffmpeg only WAV files can be used.")
+        lay.addWidget(QLabel(hint, objectName="muted", wordWrap=True))
+
+        self.table = PromptTable()
+        self.table.setHorizontalHeaderLabels(["", _("No."), _("Length"), _("New sound"), ""])
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        hh.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        hh.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setColumnWidth(0, 48)
+        lay.addWidget(self.table, 1)
+
+        foot = QHBoxLayout()
+        self.changed = QLabel("")
+        foot.addWidget(self.changed, 1)
+        self.export_btn = QPushButton(_("Export as WAV …"))
+        self.reset_btn = QPushButton(_("Reset all"))
+        self.save_btn = primary(_("Save new firmware …"))
+        for w in (self.export_btn, self.reset_btn, self.save_btn):
+            foot.addWidget(w)
+        lay.addLayout(foot)
+        self.stack.addWidget(main)
+
+        self.lang.currentIndexChanged.connect(self._lang_changed)
+        self.search.textChanged.connect(self.fill)
+        self.gain.valueChanged.connect(lambda v: self.gain_lbl.setText(f"{v:+d} dB" if v else "0 dB"))
+        self.table.fileDropped.connect(lambda row, path: self.replace(self.rows_shown[row]["num"], path))
+        self.export_btn.clicked.connect(self.export)
+        self.reset_btn.clicked.connect(self.reset_all)
+        self.save_btn.clicked.connect(self.save)
+        win.player.changed.connect(lambda _k: self.fill())
+        self.rows_shown: list[dict] = []
+
+    # --- Daten -----------------------------------------------------------------
+    def refresh(self):
+        s = self.win.core.session
+        self.stack.setCurrentIndex(1 if s else 0)
+        if not s:
+            return
+        langs = s.languages()
+        self.lang.blockSignals(True)
+        self.lang.clear()
+        for code in langs:
+            self.lang.addItem(f"{_(PROMPT_LANG_NAMES.get(code, code))} ({code})", code)
+        want = self.lang_code if self.lang_code in langs else ("GM" if i18n.language() == "de" and "GM" in langs
+                                                               else ("EN" if "EN" in langs else langs[0]))
+        self.lang.setCurrentIndex(self.lang.findData(want))
+        self.lang.blockSignals(False)
+        self.lang_code = want
+        self.reload()
+
+    def _lang_changed(self):
+        self.lang_code = self.lang.currentData()
+        self.win.player.stop()
+        self.reload()
+
+    def reload(self):
+        s = self.win.core.session
+        if not s or not self.lang_code:
+            return
+        with self.win.core.lock:
+            self.rows = s.rows(self.lang_code)
+            n = len(s.replacements)
+            places = sum(len(r.targets) for r in s.replacements.values())
+        self.fill()
+        if n:
+            self.changed.setText(_("{n} prompt(s) changed", n=n)
+                                 + (f" ({_('{p} places', p=places)})" if places > n else "")
+                                 + " · " + _("the original file stays unchanged"))
+        else:
+            self.changed.setText(_("Nothing changed yet"))
+        self.save_btn.setEnabled(bool(n))
+        self.reset_btn.setEnabled(bool(n))
+
+    def fill(self):
+        f = self.search.text().strip()
+        self.rows_shown = [r for r in self.rows if not f or f in str(r["num"])]
+        t = self.table
+        t.setRowCount(len(self.rows_shown))
+        for i, r in enumerate(self.rows_shown):
+            key = (r["lang"], r["num"], "orig")
+            t.setCellWidget(i, 0, self._play_button(key, r["num"], "orig"))
+            t.setItem(i, 1, QTableWidgetItem(_("Prompt {n}", n=r["num"])))
+            length = f"{num(r['seconds'])} s"
+            item = QTableWidgetItem(length)
+            if r["shared_with"]:
+                item.setToolTip(_("Shares its sound with {x}", x=", ".join(r["shared_with"])))
+            t.setItem(i, 2, item)
+            rep = r["replacement"]
+            if rep:
+                w = QWidget()
+                h = QHBoxLayout(w)
+                h.setContentsMargins(4, 0, 4, 0)
+                h.addWidget(self._play_button((r["lang"], r["num"], "new"), r["num"], "new"))
+                txt = f"{rep['source']} · {num(rep['seconds'])} s"
+                if rep["trimmed"]:
+                    txt += " · " + _("shortened")
+                if len(rep["targets"]) > 1:
+                    txt += " · " + _("{p} places", p=len(rep["targets"]))
+                lbl = QLabel(txt)
+                lbl.setToolTip(txt)
+                h.addWidget(lbl, 1)
+                undo = QToolButton(icon=icon("undo"), autoRaise=True)
+                undo.setToolTip(_("Restore original"))
+                undo.clicked.connect(lambda _c=False, n=r["num"]: self.undo(n))
+                h.addWidget(undo)
+                t.setCellWidget(i, 3, w)
+            else:
+                t.removeCellWidget(i, 3)
+                t.setItem(i, 3, QTableWidgetItem(""))
+            b = QPushButton(_("Replace …") if not rep else _("Other sound …"))
+            b.clicked.connect(lambda _c=False, n=r["num"]: self.choose(n))
+            t.setCellWidget(i, 4, b)
+
+    def _play_button(self, key, number, which) -> QToolButton:
+        b = QToolButton(autoRaise=True)
+        on = self.win.player.key == key
+        b.setIcon(icon("stop" if on else "play", ACCENT if on else None))
+        b.setIconSize(QSize(18, 18))
+        b.setToolTip(_("Stop") if on else (_("Play original") if which == "orig"
+                                           else _("Play new sound (as the headset will play it)")))
+        b.clicked.connect(lambda _c=False: self.play(key, number, which))
+        return b
+
+    # --- Aktionen ---------------------------------------------------------------
+    def play(self, key, number, which):
+        p = self.win.player
+        if p.key == key:
+            return p.stop()
+        s = self.win.core.session
+        try:
+            samples = (s.new_samples(self.lang_code, number) if which == "new"
+                       else s.original_samples(self.lang_code, number))
+            p.play(key, appcore.wav_bytes(samples))
+        except Exception as exc:
+            self.win.error(_("Cannot play the sound."), str(exc))
+
+    def choose(self, number):
+        path, _f = QFileDialog.getOpenFileName(self, _("Choose a sound for prompt {n}", n=number),
+                                               self.win.settings.value("audio_dir", os.path.expanduser("~")),
+                                               self.AUDIO_FILTER)
+        if path:
+            self.win.settings.setValue("audio_dir", os.path.dirname(path))
+            self.replace(number, path)
+
+    def replace(self, number, path):
+        core, lang = self.win.core, self.lang_code
+        opts = dict(gain_db=float(self.gain.value()), trim=self.trim.isChecked(),
+                    all_languages=self.all_langs.isChecked())
+        self.win.status(_("Converting {file} …", file=os.path.basename(path)))
+
+        def work(report):
+            with core.lock:
+                return core.session.prepare_file(lang, number, path, **opts)
+
+        def done(rep):
+            msg = _("Prompt {n}: {file} → {s} s", n=number, file=rep.source_name, s=num(rep.seconds))
+            if rep.trimmed:
+                msg += " (" + _("shortened") + ")"
+            self.win.status(msg)
+            self.reload()
+        run_task(self, work, done, lambda m: self.win.error(_("The sound could not be used."), m))
+
+    def undo(self, number):
+        with self.win.core.lock:
+            self.win.core.session.remove(self.lang_code, number)
+        self.win.player.stop()
+        self.reload()
+
+    def reset_all(self):
+        with self.win.core.lock:
+            self.win.core.session.clear()
+        self.win.player.stop()
+        self.reload()
+
+    def export(self):
+        d = QFileDialog.getExistingDirectory(self, _("Export voice prompts to …"), os.path.expanduser("~"))
+        if not d:
+            return
+        s, lang = self.win.core.session, self.lang_code
+
+        def work(report):
+            out = os.path.join(d, f"{lang}")
+            os.makedirs(out, exist_ok=True)
+            for r in s.rows(lang):
+                with open(os.path.join(out, f"{r['num']}.wav"), "wb") as fh:
+                    fh.write(appcore.wav_bytes(s.original_samples(lang, r["num"])))
+            return out
+        run_task(self, work, lambda out: self.win.status(_("Exported to {d}", d=out)),
+                 lambda m: self.win.error(_("Export failed."), m))
+
+    def save(self):
+        s = self.win.core.session
+        start = os.path.join(os.path.expanduser("~"), s.output_name())
+        path, _f = QFileDialog.getSaveFileName(self, _("Save new firmware"), start,
+                                               _("Sena firmware (*.img);;All files (*)"))
+        if not path:
+            return
+
+        def work(report):
+            with self.win.core.lock:
+                out = s.build()
+                rep = s.build_report(out)
+            tmp = path + ".part"
+            with open(tmp, "wb") as fh:
+                fh.write(out)
+            os.replace(tmp, path)
+            return rep
+
+        def done(rep):
+            QMessageBox.information(
+                self, _("Saved"),
+                _("The new firmware was saved:\n{path}\n\n{b} bytes differ from the original; all "
+                  "checksums were recalculated. Nothing was written to the headset.",
+                  path=path, b=f"{rep['changed_bytes']:,}".replace(",", "." if i18n.language() == "de" else ",")))
+        run_task(self, work, done, lambda m: self.win.error(_("Saving failed."), m))
+
+
+# =============================================================================
+# Seite: Info
+# =============================================================================
+class AboutPage(QWidget):
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 24)
+        lay.setSpacing(16)
+        lay.addWidget(QLabel(_("About"), objectName="h1"))
+        f, c = card()
+        head = QHBoxLayout()
+        icon = QLabel()
+        icon.setPixmap(QIcon(ICON_PATH).pixmap(64, 64))
+        head.addWidget(icon)
+        tl = QVBoxLayout()
+        tl.addWidget(QLabel(f"{APP_NAME} {__version__}", objectName="h2"))
+        tl.addWidget(QLabel(_("Free, open-source companion app for Sena 30K headsets."),
+                            objectName="muted", wordWrap=True))
+        head.addLayout(tl, 1)
+        c.addLayout(head)
+        disc = QLabel(_("This project is not affiliated with, endorsed or supported by Sena "
+                        "Technologies. Sena and 30K are trademarks of their respective owners. "
+                        "Firmware is downloaded from Sena's servers and is not part of this app. "
+                        "Use at your own risk."), wordWrap=True, objectName="muted")
+        c.addWidget(disc)
+        if REPO_URL:
+            c.addWidget(QLabel(f'<a href="{REPO_URL}">{REPO_URL}</a>', openExternalLinks=True))
+        lay.addWidget(f)
+
+        f, c = card(_("Language"))
+        row = QHBoxLayout()
+        self.lang = QComboBox()
+        self.lang.addItem(_("System default"), "")
+        self.lang.addItem("English", "en")
+        self.lang.addItem("Deutsch", "de")
+        self.lang.setCurrentIndex(max(0, self.lang.findData(win.settings.value("language", ""))))
+        row.addWidget(self.lang)
+        self.restart = QPushButton(_("Restart now"))
+        self.restart.hide()
+        row.addWidget(self.restart)
+        row.addStretch(1)
+        c.addLayout(row)
+        self.lang_note = QLabel(_("The new language is used after a restart."), objectName="muted")
+        self.lang_note.hide()
+        c.addWidget(self.lang_note)
+        lay.addWidget(f)
+
+        f, c = card(_("System"))
+        player = Player.backend()
+        ffmpeg = shutil.which("ffmpeg")
+        lines = [
+            f"Python {sys.version.split()[0]} · Qt {qVersion()} · {sys.platform}",
+            _("Audio playback: {x}", x=os.path.basename(player[0]) if player else
+              ("winsound" if sys.platform == "win32" else _("not available"))),
+            _("Audio conversion: {x}", x="ffmpeg" if ffmpeg else _("WAV only (ffmpeg not found)")),
+            _("Firmware cache: {d}", d=win.core.cache_dir),
+        ]
+        info = QLabel("<br>".join(lines), wordWrap=True, objectName="muted")
+        info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        c.addWidget(info)
+        if IS_LINUX:
+            row = QHBoxLayout()
+            self.menu_btn = QPushButton(_("Add to application menu"))
+            self.menu_btn.clicked.connect(self.add_to_menu)
+            row.addWidget(self.menu_btn)
+            row.addStretch(1)
+            c.addLayout(row)
+        lay.addWidget(f)
+        lay.addStretch(1)
+
+        self.lang.currentIndexChanged.connect(self._lang)
+        self.restart.clicked.connect(win.restart)
+
+    def add_to_menu(self):
+        try:
+            path = appcore.install_desktop_entry(appimage=os.environ.get("APPIMAGE"))
+        except OSError as exc:
+            return self.win.error(_("The menu entry could not be created."), str(exc))
+        self.win.status(_("Added to the application menu: {p}", p=path))
+
+    def _lang(self):
+        self.win.settings.setValue("language", self.lang.currentData())
+        self.restart.show()
+        self.lang_note.show()
+
+    def refresh(self):
+        pass
+
+
+# =============================================================================
+# Hauptfenster
+# =============================================================================
+class MainWindow(QMainWindow):
+    def __init__(self, core: appcore.App, settings: QSettings):
+        super().__init__()
+        self.core = core
+        self.settings = settings
+        self.dev_info: Optional[dict] = None
+        self._last_scan = None
+        self.player = Player(self)
+        self.setWindowTitle(APP_NAME)
+        self.setWindowIcon(QIcon(ICON_PATH))
+        self.resize(1080, 760)
+        geo = settings.value("geometry")
+        if geo is not None:
+            self.restoreGeometry(geo)
+
+        central = QWidget()
+        h = QHBoxLayout(central)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+        self.nav = QListWidget(objectName="nav")
+        self.nav.setFixedWidth(210)
+        self.nav.setIconSize(QSize(20, 20))
+        self.pages = QStackedWidget()
+        self.start = StartPage(self)
+        self.firmware = FirmwarePage(self)
+        self.prompts = PromptsPage(self)
+        self.about = AboutPage(self)
+        for title, ic, page in ((_("Start"), "start", self.start),
+                                (_("Firmware"), "firmware", self.firmware),
+                                (_("Voice prompts"), "prompts", self.prompts),
+                                (_("About"), "about", self.about)):
+            self.nav.addItem(QListWidgetItem(icon(ic), title))
+            self.pages.addWidget(page)
+        self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.nav.setCurrentRow(0)
+        sep = QFrame(objectName="sep")
+        sep.setFixedWidth(1)
+        h.addWidget(self.nav)
+        h.addWidget(sep)
+        h.addWidget(self.pages, 1)
+        self.setCentralWidget(central)
+        self.statusBar().setSizeGripEnabled(False)
+
+        self.refresh_all()
+        self.refresh_devices()
+        self.hotplug = QTimer(self, interval=2000)
+        self.hotplug.timeout.connect(self._hotplug)
+        if IS_LINUX or sys.platform == "win32":
+            self.hotplug.start()
+
+    # --- Allgemein -------------------------------------------------------------
+    def goto(self, index: int):
+        self.nav.setCurrentRow(index)
+
+    def status(self, msg: str):
+        self.statusBar().showMessage(msg, 8000)
+
+    def error(self, msg: str, details: str = ""):
+        box = QMessageBox(QMessageBox.Icon.Warning, APP_NAME, msg, parent=self)
+        if details:
+            box.setInformativeText(details)
+        box.exec()
+
+    def refresh_all(self):
+        for p in (self.start, self.firmware, self.prompts, self.about):
+            p.refresh()
+
+    def closeEvent(self, e):
+        self.settings.setValue("geometry", self.saveGeometry())
+        self.player.cleanup()
+        super().closeEvent(e)
+
+    def restart(self):
+        appimage = os.environ.get("APPIMAGE")
+        if appimage:
+            QProcess.startDetached(appimage, [])
+        elif getattr(sys, "frozen", False):            # PyInstaller-Programm (Windows)
+            QProcess.startDetached(sys.executable, [])
+        else:
+            QProcess.startDetached(sys.executable, ["-m", "sdm_linux", "gui"])
+        self.close()
+
+    # --- Modell, Firmware ---------------------------------------------------------
+    def set_model(self, key: str):
+        with self.core.lock:
+            self.core.model = key
+            pid = appcore.MODELS[key][1]
+            if self.core.session is None or self.core.session.model_pid != pid:
+                self.core.session = None
+                self.core.autoload()
+        self.refresh_all()
+
+    def load_firmware(self, path: str):
+        def done(info):
+            self.status(_("Loaded: {file}", file=info["file"]))
+            self.refresh_all()
+        run_task(self, lambda report: self.core.load(path), done,
+                 lambda m: self.error(_("This file cannot be used."), m))
+
+    def download_latest(self):
+        model, lang = self.core.model, self.firmware.server_language()
+        fp = self.firmware
+        self.goto(1)
+        fp.dl_btn.setEnabled(False)
+        fp.prog.setValue(0)
+        fp.prog.show()
+        fp.say(_("Asking Sena's server …"))
+
+        def work(report):
+            e = fs.latest_for_model(model, language=lang, timeout=20)
+            report(("file", e.filename, e.version))
+            last = [-1]
+
+            def prog(done, total):
+                pct = int(100 * done / total) if total else 0
+                if pct != last[0]:
+                    last[0] = pct
+                    report(("pct", pct))
+            r = fs.fetch_firmware(e, self.core.cache_dir, progress=prog)
+            self.core.load(r["path"])
+            return r
+
+        def progress(ev):
+            if ev[0] == "file":
+                fp.say(_("Downloading {file} (version {v}) …", file=ev[1], v=ev[2]))
+            else:
+                fp.prog.setValue(ev[1])
+
+        def done(r):
+            fp.dl_btn.setEnabled(True)
+            fp.prog.setValue(100)
+            QTimer.singleShot(1500, fp.prog.hide)
+            fp.say(_("Ready: {file} – size and MD5 checksum verified.", file=os.path.basename(r["path"])))
+            self.refresh_all()
+
+        def failed(m):
+            fp.dl_btn.setEnabled(True)
+            fp.prog.hide()
+            fp.say("")
+            self.error(_("The download failed."), m)
+        run_task(self, work, done, failed, progress)
+
+    # --- Gerät, Zugriff --------------------------------------------------------
+    def refresh_devices(self):
+        def done(info):
+            self.dev_info = info
+            models = {d["model"] for d in info.get("devices", []) if d.get("model")}
+            if len(models) == 1:
+                m = models.pop()
+                if m != self.core.model:
+                    self.set_model(m)
+            self.start.refresh()
+        run_task(self, lambda report: self.core.devices(), done,
+                 lambda m: self.start.refresh())
+
+    def _hotplug(self):
+        scan = appcore.quick_scan()
+        if scan != self._last_scan:
+            self._last_scan = scan
+            self.refresh_devices()
+
+    def setup_access(self):
+        if not shutil.which("pkexec"):
+            cmd = self.dev_info.get("udev", {}).get("command", "") if self.dev_info else ""
+            return self.error(_("pkexec is not available. Run this command in a terminal:"), cmd)
+        try:
+            cmd, tmpdir = appcore.pkexec_udev_command()
+        except OSError as exc:
+            return self.error(_("Could not prepare the access rule."), str(exc))
+        proc = QProcess(self)
+
+        def finished(code, _status):
+            shutil.rmtree(tmpdir, ignore_errors=True)
+            if code == 0:
+                self.status(_("Access rule installed. Unplug the headset and plug it in again."))
+            elif code in (126, 127):
+                self.status(_("Cancelled."))
+            else:
+                self.error(_("The access rule could not be installed."),
+                           bytes(proc.readAllStandardError()).decode(errors="replace"))
+            self.refresh_devices()
+        proc.finished.connect(finished)
+        proc.start(cmd[0], cmd[1:])
+
+
+# =============================================================================
+# Darstellung
+# =============================================================================
+def system_prefers_dark(app: QApplication) -> bool:
+    if IS_LINUX and shutil.which("gdbus"):
+        try:
+            out = subprocess.run(
+                ["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",
+                 "--object-path", "/org/freedesktop/portal/desktop", "--method",
+                 "org.freedesktop.portal.Settings.Read", "org.freedesktop.appearance", "color-scheme"],
+                capture_output=True, text=True, timeout=2).stdout
+            if "uint32 1" in out:
+                return True
+            if "uint32 2" in out:
+                return False
+        except Exception:
+            pass
+    try:
+        return app.styleHints().colorScheme() == Qt.ColorScheme.Dark
+    except AttributeError:
+        return False
+
+
+def apply_theme(app: QApplication, dark: Optional[bool] = None) -> None:
+    app.setStyle("Fusion")
+    if dark is None and os.environ.get("SDM_THEME") in ("light", "dark"):   # Hell/Dunkel erzwingen
+        dark = os.environ["SDM_THEME"] == "dark"
+    dark = system_prefers_dark(app) if dark is None else dark
+    pal = QPalette()
+    if dark:
+        c = {QPalette.ColorRole.Window: "#1b1e23", QPalette.ColorRole.WindowText: "#e6e9ed",
+             QPalette.ColorRole.Base: "#22262c", QPalette.ColorRole.AlternateBase: "#262b32",
+             QPalette.ColorRole.Text: "#e6e9ed", QPalette.ColorRole.Button: "#2a2f36",
+             QPalette.ColorRole.ButtonText: "#e6e9ed", QPalette.ColorRole.ToolTipBase: "#2a2f36",
+             QPalette.ColorRole.ToolTipText: "#e6e9ed", QPalette.ColorRole.Highlight: "#2bb3a6",
+             QPalette.ColorRole.HighlightedText: "#0b1513", QPalette.ColorRole.Link: "#4fc7bb",
+             QPalette.ColorRole.PlaceholderText: "#8b96a3", QPalette.ColorRole.Mid: "#3a414b"}
+        muted, border, card_bg, nav_sel = "#9aa5b1", "#343b45", "#22262c", "#163a37"
+    else:
+        c = {QPalette.ColorRole.Window: "#f4f5f7", QPalette.ColorRole.WindowText: "#1c2128",
+             QPalette.ColorRole.Base: "#ffffff", QPalette.ColorRole.AlternateBase: "#f6f8fa",
+             QPalette.ColorRole.Text: "#1c2128", QPalette.ColorRole.Button: "#ffffff",
+             QPalette.ColorRole.ButtonText: "#1c2128", QPalette.ColorRole.Highlight: ACCENT,
+             QPalette.ColorRole.HighlightedText: "#ffffff", QPalette.ColorRole.Link: ACCENT,
+             QPalette.ColorRole.PlaceholderText: "#6b7480", QPalette.ColorRole.Mid: "#d5dae0"}
+        muted, border, card_bg, nav_sel = "#5f6b7a", "#dfe3e8", "#ffffff", "#e2f3f1"
+    for role, col in c.items():
+        pal.setColor(role, QColor(col))
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor(muted))
+    pal.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor(muted))
+    app.setPalette(pal)
+    app.setStyleSheet(f"""
+        QLabel#h1 {{ font-size: 19pt; font-weight: 650; }}
+        QLabel#h2 {{ font-size: 12.5pt; font-weight: 650; }}
+        QLabel#h3 {{ font-weight: 650; }}
+        QLabel#muted {{ color: {muted}; }}
+        QFrame#card {{ background: {card_bg}; border: 1px solid {border}; border-radius: 10px; }}
+        QFrame#card QLabel {{ background: transparent; }}
+        QFrame#sep {{ background: {border}; }}
+        QListWidget#nav {{ border: none; outline: 0; background: palette(window); padding-top: 14px; font-size: 10.5pt; }}
+        QListWidget#nav::item {{ padding: 9px 10px; margin: 2px 10px; border-radius: 8px; }}
+        QListWidget#nav::item:selected {{ background: {nav_sel}; color: palette(window-text); }}
+        QPushButton {{ padding: 6px 14px; border-radius: 6px; border: 1px solid {border}; background: palette(button); }}
+        QPushButton:hover {{ border-color: {ACCENT}; }}
+        QPushButton#primary {{ background: {ACCENT}; color: white; border: 1px solid {ACCENT}; font-weight: 600; }}
+        QPushButton#primary:hover {{ background: #0d5f59; }}
+        QPushButton#primary:disabled {{ background: {border}; border-color: {border}; color: {muted}; }}
+        QTableWidget {{ border: 1px solid {border}; border-radius: 8px; background: {card_bg}; }}
+        QProgressBar {{ border: 1px solid {border}; border-radius: 5px; height: 10px; text-align: center; }}
+        QProgressBar::chunk {{ background: {ACCENT}; border-radius: 4px; }}
+    """)
+
+
+def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selftest: bool = False) -> int:
+    QApplication.setApplicationName(APP_NAME)
+    QApplication.setOrganizationName("sdm-linux")
+    QApplication.setApplicationVersion(__version__)
+    QApplication.setDesktopFileName(APP_ID)
+    app = QApplication.instance() or QApplication([sys.argv[0], *(argv or [])])
+    settings = QSettings()
+    i18n.set_language(lang or settings.value("language", "") or None)
+    if i18n.language() == "de":
+        tr = QTranslator(app)
+        if tr.load(QLocale(QLocale.Language.German), "qtbase", "_",
+                   QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+            app.installTranslator(tr)
+    apply_theme(app)
+    app.setWindowIcon(QIcon(ICON_PATH))
+    win = MainWindow(appcore.App(), settings)
+    win.show()
+    if selftest:                                  # für Paket-Tests: Fenster bauen, kurz laufen, beenden
+        shots = os.environ.get("SDM_SELFTEST_SHOTS")  # Ordner: Bild jeder Seite speichern
+
+        def grab_pages():
+            if shots:
+                os.makedirs(shots, exist_ok=True)
+                for i, name in enumerate(("start", "firmware", "prompts", "about")):
+                    win.goto(i)
+                    app.processEvents()
+                    win.grab().save(os.path.join(shots, f"{name}-{i18n.language()}.png"))
+                win.goto(0)
+            app.quit()
+        QTimer.singleShot(1500, grab_pages)
+        code = app.exec()
+        ok = win.nav.count() == 4 and not QIcon(ICON_PATH).isNull()
+        line = (f"selftest {'ok' if ok else 'FAILED'}: platform={app.platformName()} qt={qVersion()} "
+                f"lang={i18n.language()} firmware={'yes' if win.core.session else 'no'} "
+                f"svg-icon={'yes' if not QIcon(ICON_PATH).pixmap(32, 32).isNull() else 'no'} "
+                f"os={sys.platform}")
+        if sys.stdout is not None:                     # Fensterprogramm ohne Konsole: kein stdout
+            print(line, flush=True)
+        if os.environ.get("SDM_SELFTEST_OUT"):
+            with open(os.environ["SDM_SELFTEST_OUT"], "w", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        return code if ok else 1
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

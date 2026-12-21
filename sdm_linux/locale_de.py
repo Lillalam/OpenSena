@@ -1,0 +1,206 @@
+"""Deutsche Übersetzung. Schlüssel = englischer Quelltext im Code.
+
+Vollständigkeit prüfen: ``python3 tools/i18n_check.py``.
+"""
+
+#: Namen, die erst zur Laufzeit an _() gehen (Sprachen) – der Prüfer zählt sie als benutzt.
+DYNAMIC = ("English", "French", "Spanish", "Italian", "German", "Korean", "Japanese",
+           "Dutch", "Russian", "Chinese", "Finnish")
+
+DE: dict[str, str] = {
+    # Sprachen
+    "English": "Englisch", "French": "Französisch", "Spanish": "Spanisch", "Italian": "Italienisch",
+    "German": "Deutsch", "Korean": "Koreanisch", "Japanese": "Japanisch", "Dutch": "Niederländisch",
+    "Russian": "Russisch", "Chinese": "Chinesisch", "Finnish": "Finnisch",
+
+    # Ansagen-Editor (promptedit)
+    "Language {lang} does not exist": "Sprache {lang} gibt es nicht",
+    "Prompt {lang}/{num} does not exist": "Ansage {lang}/{num} gibt es nicht",
+    "Prompt {lang}/{num} has not been replaced": "Ansage {lang}/{num} ist nicht ersetzt",
+    "The audio file is empty": "Die Audiodatei ist leer",
+    "Volume must be between -24 and +24 dB": "Lautstärke muss zwischen -24 und +24 dB liegen",
+    "The new sound is {new} s long, but there is only room for {cap} s. Turn on “Shorten sounds "
+    "that are too long” or choose a shorter sound.":
+        "Der neue Sound ist {new} s lang, Platz ist nur für {cap} s. „Zu lange Sounds kürzen“ "
+        "einschalten oder einen kürzeren Sound wählen.",
+    "Type {n}": "Typ {n}",
+    "Cannot read the audio file: {err}": "Audiodatei nicht lesbar: {err}",
+    "This firmware contains no vp.bin (no voice prompts).":
+        "Diese Firmware enthält kein vp.bin (keine Sprachansagen).",
+    "Main program": "Hauptprogramm",
+    "Voice prompts": "Sprachansagen",
+    "Second chip": "Zweiter Chip",
+
+    # Navigation, allgemein
+    "Start": "Start",
+    "Firmware": "Firmware",
+    "About": "Info",
+    "Language": "Sprache",
+    "Language:": "Sprache:",
+    "Download": "Herunterladen",
+    "Load": "Laden",
+    "Stop": "Stopp",
+    "Saved": "Gespeichert",
+    "Cancelled.": "Abgebrochen.",
+    "unknown": "unbekannt",
+    "own": "eigene",
+    "not available": "nicht vorhanden",
+    "shortened": "gekürzt",
+    "{p} places": "{p} Stellen",
+
+    # Start
+    "Firmware and voice prompts for Sena 30K headsets – unofficial":
+        "Firmware und Sprachansagen für Sena-30K-Headsets – inoffiziell",
+    "Headset model": "Headset-Modell",
+    "Chosen automatically when a headset is connected.":
+        "Wird automatisch gewählt, wenn ein Headset angeschlossen ist.",
+    "Getting started": "Erste Schritte",
+    "1. Connect the headset": "1. Headset anschließen",
+    "2. Allow USB access": "2. USB-Zugriff erlauben",
+    "3. Get the latest firmware": "3. Neueste Firmware holen",
+    "Searching …": "Suche …",
+    "in update mode": "im Update-Modus",
+    "Switch the headset on and connect it with a USB data cable (a charge-only cable will not work).":
+        "Headset einschalten und mit einem USB-Datenkabel anschließen (ein reines Ladekabel "
+        "reicht nicht).",
+    "Search again": "Erneut suchen",
+    "Not needed on this system.": "Auf diesem System nicht nötig.",
+    "The headset can be used without administrator rights.":
+        "Das Headset kann ohne Administratorrechte benutzt werden.",
+    "The access rule is installed. Unplug the headset and plug it in again.":
+        "Die Zugriffsregel ist eingerichtet. Headset einmal ab- und wieder anstecken.",
+    "The access rule is installed.": "Die Zugriffsregel ist eingerichtet.",
+    "Linux only lets administrators talk to USB devices directly. A small rule fixes that once; "
+    "you will be asked for your password.":
+        "Linux lässt nur Administratoren direkt mit USB-Geräten sprechen. Eine kleine Regel "
+        "behebt das einmalig; dabei wird nach deinem Passwort gefragt.",
+    "Allow access …": "Zugriff erlauben …",
+    "{file} loaded (version {version}).": "{file} geladen (Version {version}).",
+    "Downloads the newest firmware directly from Sena and checks it.":
+        "Lädt die neueste Firmware direkt von Sena und prüft sie.",
+    "Writing firmware to the headset is disabled in this version. You can download and check "
+    "firmware, change voice prompts and save a new firmware file.":
+        "Das Aufspielen auf das Headset ist in dieser Version gesperrt. Du kannst Firmware "
+        "laden und prüfen, Ansagen ändern und eine neue Firmware-Datei speichern.",
+
+    # Firmware
+    "Latest firmware from Sena": "Neueste Firmware von Sena",
+    "Checked and downloaded directly from Sena's update server.":
+        "Wird direkt beim Update-Server von Sena geprüft und geladen.",
+    "Check for updates": "Nach Updates suchen",
+    "Asking Sena's server …": "Frage den Sena-Server …",
+    "Newest version: <b>{v}</b> ({file})": "Neueste Version: <b>{v}</b> ({file})",
+    "already loaded": "schon geladen",
+    "Could not reach Sena's update server.": "Der Update-Server von Sena ist nicht erreichbar.",
+    "Downloading {file} (version {v}) …": "Lade {file} (Version {v}) …",
+    "Ready: {file} – size and MD5 checksum verified.":
+        "Fertig: {file} – Größe und MD5-Prüfsumme stimmen.",
+    "The download failed.": "Das Herunterladen ist fehlgeschlagen.",
+    "Loaded firmware": "Geladene Firmware",
+    "No firmware loaded yet.": "Noch keine Firmware geladen.",
+    "Version {v} · {model} · {n} languages × {p} voice prompts":
+        "Version {v} · {model} · {n} Sprachen × {p} Ansagen",
+    "Module": "Modul",
+    "Role": "Aufgabe",
+    "Size": "Größe",
+    "Checksum": "Prüfsumme",
+    "Open file …": "Datei öffnen …",
+    "Open firmware file": "Firmware-Datei öffnen",
+    "Sena firmware (*.img);;All files (*)": "Sena-Firmware (*.img);;Alle Dateien (*)",
+    "Recently used:": "Zuletzt benutzt:",
+    "Loaded: {file}": "Geladen: {file}",
+    "This file cannot be used.": "Diese Datei kann nicht benutzt werden.",
+    "Install on the headset": "Auf das Headset übertragen",
+    "The dry run shows step by step what an update would send. No device is opened.":
+        "Der Probelauf zeigt Schritt für Schritt, was ein Update senden würde. Dabei wird "
+        "kein Gerät geöffnet.",
+    "Show dry run …": "Probelauf anzeigen …",
+    "Install": "Übertragen",
+    "Disabled until the update has been tested on a real headset.":
+        "Gesperrt, bis das Update an einem echten Headset getestet ist.",
+    "Dry run": "Probelauf",
+    "{n} steps · no device is opened. Installing is still disabled.":
+        "{n} Schritte · es wird kein Gerät geöffnet. Das Übertragen ist weiterhin gesperrt.",
+    "This firmware cannot be installed yet:": "Diese Firmware kann noch nicht übertragen werden:",
+
+    # Ansagen
+    "No firmware loaded": "Keine Firmware geladen",
+    "Download the latest firmware first or open an .img file.":
+        "Lade zuerst die neueste Firmware herunter oder öffne eine .img-Datei.",
+    "Go to firmware": "Zur Firmware",
+    "Search number": "Nummer suchen",
+    "Shorten sounds that are too long": "Zu lange Sounds kürzen",
+    "A sound longer than the original is faded out at the end.":
+        "Ein Sound, der länger als das Original ist, wird am Ende ausgeblendet.",
+    "In all languages": "In allen Sprachen",
+    "Volume:": "Lautstärke:",
+    "Tip: drag an audio file (WAV, MP3, OGG, FLAC …) onto a row. It is converted to the headset's "
+    "format and matched to the original volume.":
+        "Tipp: Eine Audiodatei (WAV, MP3, OGG, FLAC …) auf eine Zeile ziehen. Sie wird ins "
+        "Format des Headsets umgewandelt und an die Lautstärke des Originals angepasst.",
+    "Without ffmpeg only WAV files can be used.": "Ohne ffmpeg gehen nur WAV-Dateien.",
+    "No.": "Nr.",
+    "Length": "Länge",
+    "New sound": "Neuer Sound",
+    "Prompt {n}": "Ansage {n}",
+    "Shares its sound with {x}": "Teilt sich den Sound mit {x}",
+    "Restore original": "Original wiederherstellen",
+    "Replace …": "Ersetzen …",
+    "Other sound …": "Anderer Sound …",
+    "Play original": "Original abspielen",
+    "Play new sound (as the headset will play it)":
+        "Neuen Sound abspielen (so, wie ihn das Headset spielt)",
+    "Cannot play the sound.": "Der Sound kann nicht abgespielt werden.",
+    "No audio player found (pw-play, paplay or aplay).":
+        "Kein Abspielprogramm gefunden (pw-play, paplay oder aplay).",
+    "Choose a sound for prompt {n}": "Sound für Ansage {n} wählen",
+    "Converting {file} …": "Wandle {file} um …",
+    "Prompt {n}: {file} → {s} s": "Ansage {n}: {file} → {s} s",
+    "The sound could not be used.": "Der Sound kann nicht verwendet werden.",
+    "{n} prompt(s) changed": "{n} Ansage(n) geändert",
+    "the original file stays unchanged": "die Originaldatei bleibt unverändert",
+    "Nothing changed yet": "Noch nichts geändert",
+    "Export as WAV …": "Als WAV exportieren …",
+    "Export voice prompts to …": "Ansagen exportieren nach …",
+    "Exported to {d}": "Exportiert nach {d}",
+    "Export failed.": "Export fehlgeschlagen.",
+    "Reset all": "Alles zurücksetzen",
+    "Save new firmware …": "Neue Firmware speichern …",
+    "Save new firmware": "Neue Firmware speichern",
+    "The new firmware was saved:\n{path}\n\n{b} bytes differ from the original; all checksums were "
+    "recalculated. Nothing was written to the headset.":
+        "Die neue Firmware wurde gespeichert:\n{path}\n\n{b} Bytes unterscheiden sich vom "
+        "Original; alle Prüfsummen wurden neu berechnet. Auf das Headset wurde nichts geschrieben.",
+    "Saving failed.": "Speichern fehlgeschlagen.",
+
+    # Info
+    "Free, open-source companion app for Sena 30K headsets.":
+        "Freie Open-Source-Begleit-App für Sena-30K-Headsets.",
+    "This project is not affiliated with, endorsed or supported by Sena Technologies. Sena and 30K "
+    "are trademarks of their respective owners. Firmware is downloaded from Sena's servers and is "
+    "not part of this app. Use at your own risk.":
+        "Dieses Projekt steht in keiner Verbindung zu Sena Technologies und wird von Sena weder "
+        "unterstützt noch empfohlen. Sena und 30K sind Marken ihrer jeweiligen Inhaber. Die "
+        "Firmware wird von Senas Servern geladen und ist nicht Teil dieser App. Benutzung auf "
+        "eigenes Risiko.",
+    "System default": "Wie das System",
+    "Restart now": "Jetzt neu starten",
+    "The new language is used after a restart.": "Die neue Sprache gilt nach einem Neustart.",
+    "System": "System",
+    "Audio playback: {x}": "Abspielen: {x}",
+    "Audio conversion: {x}": "Umwandeln: {x}",
+    "WAV only (ffmpeg not found)": "nur WAV (ffmpeg nicht gefunden)",
+    "Firmware cache: {d}": "Firmware-Ablage: {d}",
+
+    "Add to application menu": "Ins Anwendungsmenü eintragen",
+    "Added to the application menu: {p}": "Ins Anwendungsmenü eingetragen: {p}",
+    "The menu entry could not be created.": "Der Menüeintrag konnte nicht angelegt werden.",
+
+    # Zugriff
+    "pkexec is not available. Run this command in a terminal:":
+        "pkexec ist nicht vorhanden. Bitte diesen Befehl im Terminal ausführen:",
+    "Could not prepare the access rule.": "Die Zugriffsregel konnte nicht vorbereitet werden.",
+    "Access rule installed. Unplug the headset and plug it in again.":
+        "Zugriffsregel eingerichtet. Headset einmal ab- und wieder anstecken.",
+    "The access rule could not be installed.": "Die Zugriffsregel konnte nicht eingerichtet werden.",
+}

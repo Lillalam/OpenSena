@@ -1,0 +1,22 @@
+SDM Linux für Windows / SDM Linux for Windows
+=============================================
+
+DEUTSCH
+- Ordner entpacken und "SDM Linux.exe" starten. Keine Installation nötig.
+- Das Programm ist NICHT signiert. Windows SmartScreen warnt deshalb beim ersten
+  Start: "Weitere Informationen" -> "Trotzdem ausführen".
+- Für MP3/OGG/FLAC als Ansage: ffmpeg installieren (z. B. "winget install ffmpeg").
+  Ohne ffmpeg gehen nur WAV-Dateien.
+- Firmware-Ablage: %LOCALAPPDATA%\sdm-linux\cache
+- Das Aufspielen auf das Headset ist gesperrt (noch nicht getestet).
+- Inoffiziell, keine Verbindung zu Sena Technologies.
+
+ENGLISH
+- Unzip the folder and start "SDM Linux.exe". No installation needed.
+- The program is NOT signed. Windows SmartScreen warns on first start:
+  "More info" -> "Run anyway".
+- For MP3/OGG/FLAC prompts install ffmpeg (e.g. "winget install ffmpeg").
+  Without ffmpeg only WAV files can be used.
+- Firmware cache: %LOCALAPPDATA%\sdm-linux\cache
+- Installing firmware on the headset is disabled (not tested yet).
+- Unofficial, not affiliated with Sena Technologies.

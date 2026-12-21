@@ -1,0 +1,362 @@
+"""Gemeinsamer Kern der Oberflächen (Qt-App und Browser-Oberfläche).
+
+Firmware-Cache, geladene Firmware (PromptSession), Gerätesuche, udev-Zugriff,
+Abfrage beim Sena-Server und Update-Probelauf. Schreibt nie auf ein Gerät.
+"""
+from __future__ import annotations
+
+import glob
+import io
+import os
+import secrets
+import shutil
+import sys
+import tempfile
+import threading
+import wave
+from typing import Optional
+
+from . import firmware_server as fs
+from . import hid30k, vp
+from .promptedit import EditError, PromptSession
+
+CACHE = fs.DEFAULT_CACHE
+IS_WINDOWS = sys.platform == "win32"
+PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODELS = {"30KV2": ("Sena 30K V2", hid30k.PID_30K_V2_APP),
+          "30K": ("Sena 30K", hid30k.PID_30K_APP)}
+PID_TO_MODEL = {hid30k.PID_30K_V2_APP: "30KV2", hid30k.PID_30K_V2_SUB: "30KV2",
+                hid30k.PID_30K_APP: "30K", hid30k.PID_30K_SUB: "30K",
+                hid30k.PID_BOOM_30K_APP: "30K"}
+UDEV_RULE = "60-sdm-linux.rules"
+UDEV_DIRS = ("/etc/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d")
+
+
+class AppError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def wav_bytes(samples: list[int], rate: int = vp.RATE) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(int(x).to_bytes(2, "little", signed=True) for x in samples))
+    return buf.getvalue()
+
+
+def _img_model(path: str) -> Optional[int]:
+    """Modell-PID aus dem Container-Kopf (ohne die ganze Datei zu lesen)."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(0x24)
+    except OSError:
+        return None
+    if len(head) < 0x24 or int.from_bytes(head[0x18:0x1C], "little") != hid30k.CONTAINER_MAGIC:
+        return None
+    return int.from_bytes(head[0x1C:0x20], "little")
+
+
+class App:
+    """Zustand der Oberfläche (ein Nutzer, eine geladene Firmware)."""
+
+    def __init__(self, cache_dir: str = CACHE, *, autoload: bool = True):
+        self.lock = threading.RLock()
+        self.cache_dir = cache_dir
+        self.model = "30KV2"
+        self.session: Optional[PromptSession] = None
+        self.jobs: dict[str, dict] = {}
+        self.last_seen: Optional[float] = None
+        if autoload:
+            self.autoload()
+
+    # --- Firmware-Dateien ------------------------------------------------------
+    def cached_images(self) -> list[dict]:
+        out = []
+        for d in (self.cache_dir, os.path.join(self.cache_dir, "eigene")):
+            if not os.path.isdir(d):
+                continue
+            for name in os.listdir(d):
+                p = os.path.join(d, name)
+                if not name.endswith(".img") or not os.path.isfile(p):
+                    continue
+                pid = _img_model(p)
+                if pid is None:
+                    continue
+                out.append({"path": p, "file": name, "size": os.path.getsize(p),
+                            "model": PID_TO_MODEL.get(pid), "model_pid": pid,
+                            "mtime": os.path.getmtime(p),
+                            "uploaded": os.path.basename(d) == "eigene"})
+        out.sort(key=lambda x: x["mtime"], reverse=True)
+        return out
+
+    def autoload(self) -> None:
+        pid = MODELS[self.model][1]
+        for item in self.cached_images():
+            if item["model_pid"] == pid and not item["uploaded"]:
+                try:
+                    self.load(item["path"])
+                except Exception:
+                    continue
+                return
+
+    def load(self, path: str) -> dict:
+        path = os.path.abspath(path)
+        try:
+            s = PromptSession.open(path)
+        except (hid30k.Hid30kError, vp.VpError, EditError, OSError) as exc:
+            raise AppError(f"Firmware nicht lesbar: {exc}") from exc
+        with self.lock:
+            self.session = s
+            if s.model_pid in PID_TO_MODEL:
+                self.model = PID_TO_MODEL[s.model_pid]
+        return s.info()
+
+    def need_session(self) -> PromptSession:
+        if self.session is None:
+            raise AppError("Noch keine Firmware geladen.", 409)
+        return self.session
+
+    # --- Geräte ----------------------------------------------------------------
+    def devices(self) -> dict:
+        from . import devices
+        found = []
+        err = None
+        if IS_WINDOWS:
+            return windows_devices()
+        try:
+            for d in devices.detect():
+                if not d.is_sena:
+                    continue
+                nodes = list(d.hidraw)
+                access = bool(nodes) and all(os.access(n, os.R_OK | os.W_OK) for n in nodes)
+                found.append({
+                    "name": d.model.name if d.model else (d.product or d.name),
+                    "usb_id": d.usb_id, "pid": d.pid,
+                    "model": PID_TO_MODEL.get(d.pid),
+                    "update_mode": d.pid in (hid30k.PID_30K_SUB, hid30k.PID_30K_V2_SUB),
+                    "hidraw": nodes, "access": access,
+                    "firmware_bcd": d.bcd_device_str,
+                })
+        except Exception as exc:                       # libusb fehlt o. ä.
+            err = str(exc)
+        rule_src = RULE_PATH
+        installed = udev_installed()
+        cmd = (f"sudo install -m 644 '{rule_src}' /etc/udev/rules.d/ && "
+               "sudo udevadm control --reload-rules && sudo udevadm trigger")
+        return {"devices": found, "error": err,
+                "udev": {"installed": installed, "command": cmd,
+                         "rule_exists": os.path.exists(rule_src)}}
+
+    # --- Server-Abfragen ---------------------------------------------------------
+    def check(self, model: str, language: Optional[str]) -> dict:
+        if model not in MODELS:
+            raise AppError(f"Unbekanntes Modell {model!r}")
+        try:
+            e = fs.latest_for_model(model, language=language, timeout=20)
+        except Exception as exc:
+            raise AppError(f"Sena-Server nicht erreichbar oder Antwort unklar: {exc}", 502) from exc
+        cached = os.path.join(self.cache_dir, e.filename or "")
+        return {"model": model, "version": e.version, "file": e.filename, "url": e.url,
+                "language": e.language, "cached": bool(e.filename) and os.path.isfile(cached)}
+
+    def start_download(self, model: str, language: Optional[str]) -> str:
+        job_id = secrets.token_hex(6)
+        job = {"id": job_id, "state": "läuft", "done": 0, "total": None, "message": "Index wird gelesen …"}
+        self.jobs[job_id] = job
+
+        def work():
+            try:
+                e = fs.latest_for_model(model, language=language, timeout=20)
+                job["message"] = f"Lade {e.filename} …"
+
+                def prog(done, total):
+                    job["done"], job["total"] = done, total
+                r = fs.fetch_firmware(e, self.cache_dir, progress=prog)
+                job["done"] = job["total"] = r["size"]
+                info = self.load(r["path"])
+                job.update(state="fertig", result=info,
+                           message=("Aus dem Cache (MD5 geprüft)" if r.get("cached")
+                                    else "Geladen, Größe und MD5 geprüft"))
+            except Exception as exc:
+                job.update(state="fehler", message=str(exc))
+        threading.Thread(target=work, daemon=True).start()
+        return job_id
+
+    # --- Update-Probelauf ------------------------------------------------------
+    def plan(self) -> dict:
+        s = self.need_session()
+        if s.container is None or not s.source_path:
+            raise AppError("Für den Probelauf wird eine komplette .img-Datei gebraucht.")
+        pid = s.container.model
+        steps: list[str] = []
+        try:
+            plan = hid30k.plan_from_img(s.source_path, model_pid=pid)
+
+            def opener(_pid):
+                raise hid30k.Hid30kError("Probelauf öffnet kein Gerät")
+            res = hid30k.run_update(plan, opener, dry_run=True)
+            steps = res.get("steps", steps)
+            return {"supported": True, "model_pid": pid, "steps": steps,
+                    "flash_enabled": False,
+                    "flash_reason": "Gesperrt: noch nicht an einem echten Headset geprüft, "
+                                    "und die Wiederherstellung nach einem Fehler ist ungeklärt."}
+        except hid30k.Hid30kError as exc:
+            return {"supported": False, "model_pid": pid, "steps": [], "message": str(exc),
+                    "flash_enabled": False}
+
+    # --- Ansagen ---------------------------------------------------------------
+    def replace(self, lang: str, num: int, body: bytes, filename: str, *,
+                trim: bool, gain: float, all_languages: bool) -> dict:
+        s = self.need_session()
+        if not body:
+            raise AppError("Leere Datei")
+        suffix = os.path.splitext(filename)[1][:10] or ".audio"
+        work = os.path.join(self.cache_dir, "tmp")
+        os.makedirs(work, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(suffix=suffix, dir=work)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(body)
+            with self.lock:
+                rep = s.prepare_file(lang, num, tmp, source_name=os.path.basename(filename),
+                                     gain_db=gain, trim=trim, all_languages=all_languages)
+        except EditError as exc:
+            raise AppError(str(exc)) from exc
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return rep.to_dict()
+
+
+# =============================================================================
+# Zugriff (udev) und schnelle Hotplug-Erkennung
+# =============================================================================
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+RULE_PATH = os.path.join(DATA, UDEV_RULE)
+
+
+def udev_installed() -> list[str]:
+    return [os.path.join(d, UDEV_RULE) for d in UDEV_DIRS
+            if os.path.exists(os.path.join(d, UDEV_RULE))]
+
+
+def pkexec_udev_command() -> tuple[list[str], str]:
+    """Befehl, der die udev-Regel mit Passwortdialog (pkexec) installiert.
+
+    Die Regel wird vorher nach /tmp kopiert: Aus dem FUSE-Mount eines AppImage
+    kann root nicht lesen. Rückgabe: (Befehl, temporärer Ordner zum Aufräumen).
+    """
+    tmpdir = tempfile.mkdtemp(prefix="sdm-linux-udev-")
+    dst = os.path.join(tmpdir, UDEV_RULE)
+    shutil.copyfile(RULE_PATH, dst)
+    os.chmod(tmpdir, 0o755)
+    os.chmod(dst, 0o644)
+    script = ('install -m 644 "$1" /etc/udev/rules.d/' + UDEV_RULE + ' && '
+              'udevadm control --reload-rules && '
+              'udevadm trigger --action=change --subsystem-match=usb --subsystem-match=hidraw')
+    return ["pkexec", "/bin/sh", "-c", script, "sh", dst], tmpdir
+
+
+def windows_devices() -> dict:
+    """Sena-HID-Geräte unter Windows (aus den Gerätepfaden; nichts wird geöffnet)."""
+    from . import devices, winhid
+    found: dict[tuple[int, int], dict] = {}
+    err = None
+    try:
+        for path in winhid.hid_paths():
+            ids = winhid.parse_path(path)
+            if not ids or ids[0] != hid30k.VID_SENA:
+                continue
+            vid, pid = ids
+            d = found.setdefault(ids, {
+                "name": devices.model_name(vid, pid), "usb_id": f"{vid:04x}:{pid:04x}", "pid": pid,
+                "model": PID_TO_MODEL.get(pid),
+                "update_mode": pid in (hid30k.PID_30K_SUB, hid30k.PID_30K_V2_SUB),
+                "hidraw": [], "access": True, "firmware_bcd": None})
+            d["hidraw"].append(path)
+    except Exception as exc:                           # SetupAPI-Fehler o. ä.
+        err = str(exc)
+    return {"devices": list(found.values()), "error": err,
+            "udev": {"installed": [], "command": "", "rule_exists": False}}
+
+
+def quick_scan() -> frozenset:
+    """Hotplug-Prüfung je System (Linux: sysfs, Windows: SetupAPI)."""
+    if IS_WINDOWS:
+        from . import winhid
+        try:
+            return winhid.scan(hid30k.VID_SENA)
+        except OSError:
+            return frozenset()
+    return quick_usb_scan()
+
+
+def quick_usb_scan(root: str = "/sys/bus/usb/devices") -> frozenset:
+    """Billige Hotplug-Prüfung: (Bus-Pfad, PID) aller Sena-Geräte aus sysfs."""
+    out = set()
+    for d in glob.glob(os.path.join(root, "*")):
+        try:
+            with open(os.path.join(d, "idVendor")) as fh:
+                if fh.read().strip().lower() != f"{hid30k.VID_SENA:04x}":
+                    continue
+            with open(os.path.join(d, "idProduct")) as fh:
+                out.add((os.path.basename(d), int(fh.read().strip(), 16)))
+        except (OSError, ValueError):
+            continue
+    return frozenset(out)
+
+
+# =============================================================================
+# Menüeintrag (für den Start aus dem Quellordner; das AppImage bringt seinen eigenen mit)
+# =============================================================================
+DESKTOP_ENTRY = """[Desktop Entry]
+Type=Application
+Name=SDM Linux
+GenericName=Headset Manager
+GenericName[de]=Headset-Manager
+Comment=Firmware and voice prompts for Sena 30K headsets (unofficial)
+Comment[de]=Firmware und Sprachansagen für Sena-30K-Headsets (inoffiziell)
+Exec=env PYTHONPATH={project} {python} -m sdm_linux gui
+Icon=sdm-linux
+Terminal=false
+Categories=Utility;
+Keywords=Sena;30K;Headset;Firmware;Bluetooth;Voice;Prompts;
+StartupNotify=true
+StartupWMClass=sdm-linux
+"""
+
+
+def desktop_quote(arg: str) -> str:
+    """Ein Argument für Exec= nach der Desktop-Entry-Spezifikation quoten."""
+    inner = "".join("\\" + ch if ch in '"`$\\' else ch for ch in arg)   # Quoting-Regel
+    inner = inner.replace("\\", "\\\\").replace("%", "%%")            # dann String-Escape
+    return f'"{inner}"'
+
+
+def install_desktop_entry(python: Optional[str] = None, *, appimage: Optional[str] = None) -> str:
+    """Menüeintrag + Symbol unter ~/.local/share anlegen.
+
+    Aus dem AppImage: ``appimage`` = Pfad der AppImage-Datei (Umgebungsvariable APPIMAGE).
+    """
+    import sys
+    home = os.path.join(os.path.expanduser("~"), ".local", "share")
+    icons = os.path.join(home, "icons", "hicolor", "scalable", "apps")
+    os.makedirs(icons, exist_ok=True)
+    shutil.copyfile(os.path.join(DATA, "sdm-linux.svg"), os.path.join(icons, "sdm-linux.svg"))
+    d = os.path.join(home, "applications")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "sdm-linux.desktop")
+    text = DESKTOP_ENTRY.format(project=PROJECT, python=python or sys.executable)
+    if appimage:
+        quoted = desktop_quote(appimage)
+        text = "\n".join(f"Exec={quoted} gui" if line.startswith("Exec=") else line
+                         for line in text.splitlines()) + "\n"
+    with open(path, "w") as fh:
+        fh.write(text)
+    return path

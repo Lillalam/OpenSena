@@ -1,0 +1,487 @@
+"""Tests der Qt-App (ohne Bildschirm: QT_QPA_PLATFORM=offscreen) und des gemeinsamen Kerns.
+
+Qt-Tests laufen nur, wenn PySide6 installiert ist (z. B. ``.venv/bin/python -m unittest``).
+Es wird nie ein Gerät geöffnet und nichts aus dem Netz geladen.
+"""
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from sdm_linux import appcore, i18n, vp  # noqa: E402
+from sdm_linux.promptedit import PromptSession  # noqa: E402
+from test_webgui import make_firmware, tone, wav_file_bytes  # noqa: E402
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+try:
+    from PySide6.QtCore import QEventLoop, QSettings, QTimer
+    from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox, QPlainTextEdit
+    from sdm_linux import qtapp
+    HAVE_QT = True
+except ImportError:                                   # pragma: no cover
+    HAVE_QT = False
+
+
+# =============================================================================
+# Kern ohne Qt
+# =============================================================================
+class TestI18n(unittest.TestCase):
+    def tearDown(self):
+        i18n.set_language("en")
+
+    def test_catalog_complete(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+        import i18n_check
+        from sdm_linux.locale_de import DE, DYNAMIC
+        src = i18n_check.strings()
+        self.assertGreater(len(src), 100)
+        self.assertEqual([s for s in src if s not in DE], [])
+        self.assertEqual([s for s in DE if s not in src and s not in DYNAMIC], [])
+
+    def test_placeholders_match(self):
+        import string
+        from sdm_linux.locale_de import DE
+        names = lambda t: sorted(f[1] for f in string.Formatter().parse(t) if f[1])
+        for en, de in DE.items():
+            self.assertEqual(names(en), names(de), en)
+
+    def test_detect(self):
+        with mock.patch.object(i18n.sys, "platform", "linux"):
+            self._detect()
+
+    def _detect(self):
+        for env, want in (({"LANG": "de_DE.UTF-8"}, "de"), ({"LANGUAGE": "en_GB:de"}, "en"),
+                          ({"LC_ALL": "C", "LANG": "de_AT.UTF-8"}, "de"), ({}, "en"),
+                          ({"LANG": "fr_FR.UTF-8"}, "en")):
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(i18n.detect(), want, env)
+
+    def test_translate_and_numbers(self):
+        i18n.set_language("de")
+        self.assertEqual(i18n._("Prompt {n}", n=3), "Ansage 3")
+        self.assertEqual(i18n.num(1.5), "1,50")
+        self.assertEqual(i18n._("not in catalog {x}", x=1), "not in catalog 1")
+        i18n.set_language("en")
+        self.assertEqual(i18n._("Prompt {n}", n=3), "Prompt 3")
+        self.assertEqual(i18n.num(1.5), "1.50")
+
+
+class TestAppCore(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="sdm-core-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_quick_usb_scan(self):
+        for name, vid, pid in (("1-2", "092b", "3211"), ("1-3", "046d", "c52b"), ("3-1", "092B", "3220")):
+            d = os.path.join(self.tmp, name)
+            os.makedirs(d)
+            pathlib.Path(d, "idVendor").write_text(vid + "\n")
+            pathlib.Path(d, "idProduct").write_text(pid + "\n")
+        os.makedirs(os.path.join(self.tmp, "usb1"))            # Hub ohne Dateien
+        self.assertEqual(appcore.quick_usb_scan(self.tmp),
+                         frozenset({("1-2", 0x3211), ("3-1", 0x3220)}))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+    def test_pkexec_command(self):
+        cmd, tmpdir = appcore.pkexec_udev_command()
+        try:
+            self.assertEqual(cmd[:4], ["pkexec", "/bin/sh", "-c", cmd[3]])
+            rule = cmd[-1]
+            self.assertTrue(rule.startswith(tmpdir))
+            self.assertEqual(pathlib.Path(rule).read_text(), pathlib.Path(appcore.RULE_PATH).read_text())
+            self.assertEqual(os.stat(rule).st_mode & 0o777, 0o644)
+            self.assertIn("/etc/udev/rules.d/60-sdm-linux.rules", cmd[3])
+            self.assertIn('"$1"', cmd[3])                      # Pfad als Argument, nicht eingesetzt
+        finally:
+            shutil.rmtree(tmpdir)
+
+    def test_windows_devices(self):
+        from sdm_linux import winhid
+        paths = [r"\\?\hid#vid_092b&pid_3211&mi_00#7&1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+                 r"\\?\hid#vid_092b&pid_3211&mi_00&col02#7&1&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+                 r"\\?\hid#vid_046d&pid_c52b&mi_01#8&2&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+                 r"\\?\hid#vid_092b&pid_3220#9&3&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"]
+        self.assertEqual(winhid.parse_path(paths[0]), (0x092B, 0x3211))
+        self.assertIsNone(winhid.parse_path(r"\\?\root#foo#0000"))
+        with mock.patch.object(winhid, "hid_paths", return_value=paths), \
+                mock.patch.object(appcore, "IS_WINDOWS", True):
+            info = appcore.App(cache_dir=self.tmp, autoload=False).devices()
+            scan = appcore.quick_scan()
+        devs = {d["usb_id"]: d for d in info["devices"]}
+        self.assertEqual(sorted(devs), ["092b:3211", "092b:3220"])
+        self.assertEqual(len(devs["092b:3211"]["hidraw"]), 2)
+        self.assertEqual(devs["092b:3211"]["model"], "30KV2")
+        self.assertTrue(devs["092b:3220"]["update_mode"])
+        self.assertEqual(scan, frozenset({(0x092B, 0x3211), (0x092B, 0x3220)}))
+        with mock.patch.object(winhid, "hid_paths", side_effect=OSError("kaputt")), \
+                mock.patch.object(appcore, "IS_WINDOWS", True):
+            info = appcore.App(cache_dir=self.tmp, autoload=False).devices()
+            self.assertEqual(appcore.quick_scan(), frozenset())
+        self.assertEqual((info["devices"], info["error"]), ([], "kaputt"))
+
+    def test_default_cache_dir(self):
+        from sdm_linux import firmware_server as fs
+        with mock.patch.object(sys, "platform", "win32"), \
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": "C:/Users/x/AppData/Local"}):
+            self.assertEqual(fs.default_cache_dir(), os.path.join("C:/Users/x/AppData/Local", "sdm-linux", "cache"))
+        with mock.patch.object(sys, "platform", "linux"), \
+                mock.patch.dict(os.environ, {"XDG_CACHE_HOME": "/tmp/xdg"}):
+            self.assertEqual(fs.default_cache_dir(), os.path.join("/tmp/xdg", "sdm-linux"))
+
+    def test_rule_matches_repo_copy(self):
+        repo = os.path.join(appcore.PROJECT, "udev", appcore.UDEV_RULE)
+        self.assertEqual(pathlib.Path(repo).read_text(), pathlib.Path(appcore.RULE_PATH).read_text())
+
+    def test_desktop_quote(self):
+        q = appcore.desktop_quote
+        self.assertEqual(q("/a b/x.AppImage"), '"/a b/x.AppImage"')
+        self.assertEqual(q('a"b'), '"a\\\\"b"')
+        self.assertEqual(q("a$b"), '"a\\\\$b"')
+        self.assertEqual(q("a\\b"), '"a\\\\\\\\b"')
+        self.assertEqual(q("50%"), '"50%%"')
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+    def test_install_desktop_entry_appimage(self):
+        with mock.patch.dict(os.environ, {"HOME": self.tmp}):
+            path = appcore.install_desktop_entry(appimage="/opt/My Apps/SDM.AppImage")
+        lines = pathlib.Path(path).read_text().splitlines()
+        self.assertIn('Exec="/opt/My Apps/SDM.AppImage" gui', lines)
+        self.assertEqual(sum(1 for x in lines if x.startswith("Exec=")), 1)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+    def test_install_desktop_entry(self):
+        with mock.patch.dict(os.environ, {"HOME": self.tmp}):
+            path = appcore.install_desktop_entry(python="/usr/bin/python3")
+        text = pathlib.Path(path).read_text()
+        self.assertIn("Icon=sdm-linux", text)
+        self.assertIn("/usr/bin/python3 -m sdm_linux gui", text)
+        self.assertTrue(os.path.isfile(os.path.join(
+            self.tmp, ".local/share/icons/hicolor/scalable/apps/sdm-linux.svg")))
+
+
+# =============================================================================
+# Qt-Oberfläche
+# =============================================================================
+def spin(ms=50):
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+def wait_tasks(*owners, timeout=20.0):
+    import time
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        busy = [t for o in owners for t in o.__dict__.get("_tasks", ())]
+        if not busy:
+            spin(20)
+            return
+        spin(20)
+    raise AssertionError("Hintergrundaufgabe wurde nicht fertig")
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 nicht installiert")
+class QtCase(unittest.TestCase):
+    lang = "en"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.qapp = QApplication.instance() or QApplication([])
+        qtapp.apply_theme(cls.qapp, dark=False)
+
+    def setUp(self):
+        i18n.set_language(self.lang)
+        self.tmp = tempfile.mkdtemp(prefix="sdm-qt-")
+        self.blob, self.files = make_firmware()
+        self.img = os.path.join(self.tmp, "30K-v4.5.2-test.img")
+        with open(self.img, "wb") as fh:
+            fh.write(self.blob)
+        self.settings = QSettings(os.path.join(self.tmp, "settings.ini"), QSettings.Format.IniFormat)
+        self.core = appcore.App(cache_dir=self.tmp)
+        self.core.devices = lambda: {"devices": [], "error": None,
+                                     "udev": {"installed": [], "command": "sudo …", "rule_exists": True}}
+        self.errors = []
+        self.win = qtapp.MainWindow(self.core, self.settings)
+        self.win.error = lambda msg, details="": self.errors.append((msg, details))
+        self.win.hotplug.stop()
+        wait_tasks(self.win)
+
+    def tearDown(self):
+        for o in (self.win, self.win.prompts, self.win.firmware):
+            wait_tasks(o)
+        self.win.close()
+        self.win.deleteLater()
+        spin(10)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        i18n.set_language("en")
+
+    def audio(self, seconds, name="sound.wav"):
+        path = os.path.join(self.tmp, name)
+        with open(path, "wb") as fh:
+            fh.write(wav_file_bytes(tone(700, seconds)))
+        return path
+
+
+class TestQtWindow(QtCase):
+    def test_pages_and_autoload(self):
+        self.assertEqual(self.win.nav.count(), 4)
+        self.assertIsNotNone(self.core.session)
+        self.assertEqual(self.win.prompts.stack.currentIndex(), 1)
+        self.assertEqual(self.win.prompts.lang_code, "EN")
+        self.assertEqual(self.win.prompts.table.rowCount(), 2)
+        self.assertEqual(self.win.firmware.mods.rowCount(), 3)
+        for i in range(4):
+            self.win.goto(i)
+            self.assertEqual(self.win.pages.currentIndex(), i)
+        self.assertFalse(self.win.firmware.flash_btn.isEnabled())
+        self.assertFalse(self.win.prompts.save_btn.isEnabled())
+
+    def test_empty_state_without_firmware(self):
+        self.core.session = None
+        self.win.refresh_all()
+        self.assertEqual(self.win.prompts.stack.currentIndex(), 0)
+        self.assertTrue(self.win.start.step_fw.button.isVisible() or
+                        not self.win.start.step_fw.button.isHidden())
+
+    def test_replace_save_flow(self):
+        p = self.win.prompts
+        p.replace(0, self.audio(0.3))
+        wait_tasks(p)
+        self.assertEqual(self.errors, [])
+        rep = self.core.session.replacements
+        self.assertEqual(len(rep), 1)
+        self.assertTrue(p.save_btn.isEnabled())
+        self.assertIsNotNone(p.rows[0]["replacement"])
+        out = os.path.join(self.tmp, "out.img")
+        with mock.patch.object(QFileDialog, "getSaveFileName", return_value=(out, "")), \
+                mock.patch.object(QMessageBox, "information") as info:
+            p.save()
+            wait_tasks(p)
+        self.assertEqual(self.errors, [])
+        info.assert_called_once()
+        s2 = PromptSession.open(out)
+        new = s2.original_samples("EN", 0)
+        self.assertAlmostEqual(len(new) / vp.RATE, 0.3, delta=0.02)
+        self.assertEqual(s2.original_samples("GM", 0), self.core.session.original_samples("GM", 0))
+        self.assertFalse(os.path.exists(out + ".part"))
+        self.assertEqual(pathlib.Path(self.img).read_bytes(), self.blob)      # Original unverändert
+
+    def test_too_long_refused_or_trimmed(self):
+        p = self.win.prompts
+        p.trim.setChecked(False)
+        p.replace(0, self.audio(2.0))
+        wait_tasks(p)
+        self.assertEqual(len(self.errors), 1)
+        self.assertIn("0.60", self.errors[0][1])
+        self.assertEqual(self.core.session.replacements, {})
+        p.trim.setChecked(True)
+        p.replace(0, self.audio(2.0))
+        wait_tasks(p)
+        self.assertEqual(len(self.errors), 1)
+        self.assertTrue(next(iter(self.core.session.replacements.values())).trimmed)
+
+    def test_shared_prompt_counts_places(self):
+        p = self.win.prompts
+        p.replace(1, self.audio(0.1))                         # EN/1 teilt sich den Sound mit GM/1
+        wait_tasks(p)
+        r = next(iter(self.core.session.replacements.values()))
+        self.assertEqual(len(r.targets), 2)
+        self.assertIn("2", p.changed.text())
+
+    def test_undo_and_reset(self):
+        p = self.win.prompts
+        p.replace(0, self.audio(0.2))
+        wait_tasks(p)
+        p.undo(0)
+        self.assertEqual(self.core.session.replacements, {})
+        p.replace(0, self.audio(0.2))
+        wait_tasks(p)
+        p.reset_all()
+        self.assertEqual(self.core.session.replacements, {})
+        self.assertFalse(p.save_btn.isEnabled())
+
+    def test_drop_on_row(self):
+        p = self.win.prompts
+        p.table.fileDropped.emit(1, self.audio(0.1, "drop.wav"))
+        wait_tasks(p)
+        r = next(iter(self.core.session.replacements.values()))
+        self.assertEqual((r.lang, r.num, r.source_name), ("EN", 1, "drop.wav"))
+
+    def test_bad_audio_file(self):
+        bad = os.path.join(self.tmp, "kaputt.wav")
+        pathlib.Path(bad).write_bytes(b"RIFF....nonsense")
+        self.win.prompts.replace(0, bad)
+        wait_tasks(self.win.prompts)
+        self.assertEqual(len(self.errors), 1)
+
+    def test_language_switch_and_search(self):
+        p = self.win.prompts
+        p.lang.setCurrentIndex(p.lang.findData("GM"))
+        self.assertEqual(p.lang_code, "GM")
+        p.search.setText("1")
+        self.assertEqual([r["num"] for r in p.rows_shown], [1])
+        p.search.setText("")
+        self.assertEqual(p.table.rowCount(), 2)
+
+    def test_export_wav(self):
+        d = os.path.join(self.tmp, "export")
+        os.makedirs(d)
+        with mock.patch.object(QFileDialog, "getExistingDirectory", return_value=d):
+            self.win.prompts.export()
+            wait_tasks(self.win.prompts)
+        self.assertEqual(sorted(os.listdir(os.path.join(d, "EN"))), ["0.wav", "1.wav"])
+
+    def test_dry_run_dialog(self):
+        seen = {}
+
+        def fake_exec(dlg):
+            seen["text"] = dlg.findChild(QPlainTextEdit).toPlainText()
+            return 0
+        with mock.patch.object(QDialog, "exec", fake_exec):
+            self.win.firmware.show_plan()
+        self.assertEqual(self.errors, [])
+        self.assertIn(" 1. ", " " + seen["text"])
+        self.assertIn("0x3220", seen["text"])
+
+    def test_open_other_firmware_and_bad_file(self):
+        bad = os.path.join(self.tmp, "nope.img")
+        pathlib.Path(bad).write_bytes(b"\0" * 100)
+        self.win.load_firmware(bad)
+        wait_tasks(self.win)
+        self.assertEqual(len(self.errors), 1)
+        self.assertIsNotNone(self.core.session)              # alte Firmware bleibt geladen
+        self.win.load_firmware(self.img)
+        wait_tasks(self.win)
+        self.assertEqual(len(self.errors), 1)
+
+    def test_download_offline(self):
+        class Entry:
+            filename, version, url, language = "30K-v9.9.9-build0.img", "9.9.9", "https://x/y", "English"
+
+        def fetch(entry, cache_dir, progress=None):
+            for done in (0, 50, 100):
+                progress(done, 100)
+            path = os.path.join(cache_dir, entry.filename)
+            shutil.copyfile(self.img, path)
+            return {"path": path, "size": len(self.blob), "cached": False}
+        with mock.patch.object(qtapp.fs, "latest_for_model", return_value=Entry()) as lm, \
+                mock.patch.object(qtapp.fs, "fetch_firmware", side_effect=fetch):
+            self.win.download_latest()
+            wait_tasks(self.win)
+        self.assertEqual(self.errors, [])
+        self.assertEqual(lm.call_args.kwargs["language"], self.win.firmware.server_language())
+        self.assertEqual(self.core.session.info()["file"], Entry.filename)
+        self.assertEqual(self.win.firmware.prog.value(), 100)
+        self.assertIn(Entry.filename, self.win.firmware.check_out.text())
+
+    def test_server_unreachable(self):
+        with mock.patch.object(qtapp.fs, "latest_for_model", side_effect=OSError("offline")):
+            self.win.firmware.check()
+            wait_tasks(self.win.firmware)
+            self.win.download_latest()
+            wait_tasks(self.win)
+        self.assertEqual(len(self.errors), 2)
+        self.assertTrue(self.win.firmware.check_btn.isEnabled())
+        self.assertTrue(self.win.firmware.dl_btn.isEnabled())
+
+    def test_device_states(self):
+        st = self.win.start
+        if qtapp.IS_LINUX:
+            self.assertFalse(st.step_acc.button.isHidden())     # keine Regel → Knopf da
+        dev = {"name": "30K", "usb_id": "092b:3211", "pid": 0x3211, "model": "30KV2",
+               "update_mode": False, "hidraw": ["/dev/hidraw9"], "access": True, "firmware_bcd": "4.5"}
+        self.core.devices = lambda: {"devices": [dev], "error": None,
+                                     "udev": {"installed": ["/etc/udev/rules.d/x"], "command": ""}}
+        self.win.refresh_devices()
+        wait_tasks(self.win)
+        self.assertIn("092b:3211", st.step_dev.detail.text())
+        self.assertTrue(st.step_acc.button.isHidden())
+        self.assertEqual(st.step_dev.dot.text(), "✓")
+
+    def test_hotplug_triggers_refresh(self):
+        calls = []
+        self.win.refresh_devices = lambda: calls.append(1)
+        self.win._last_scan = frozenset()
+        with mock.patch.object(qtapp.appcore, "quick_scan", return_value=frozenset({("1-2", 0x3211)})):
+            self.win._hotplug()
+            self.win._hotplug()                               # unverändert → kein zweiter Aufruf
+        self.assertEqual(calls, [1])
+
+    def test_setup_access_without_pkexec(self):
+        self.win.dev_info = {"udev": {"command": "sudo install …"}}
+        with mock.patch.object(qtapp.shutil, "which", return_value=None):
+            self.win.setup_access()
+        self.assertEqual(self.errors[0][1], "sudo install …")
+
+    def test_setup_access_runs_command(self):
+        msgs = []
+        self.win.status = msgs.append
+        for code, want in ((0, "Unplug"), (126, "Cancelled")):
+            tmpdir = tempfile.mkdtemp(dir=self.tmp)
+            with mock.patch.object(qtapp.shutil, "which", return_value="/usr/bin/pkexec"), \
+                    mock.patch.object(qtapp.appcore, "pkexec_udev_command",
+                                      return_value=([sys.executable, "-c", f"raise SystemExit({code})"], tmpdir)):
+                self.win.setup_access()
+                for _ in range(200):
+                    if os.path.exists(tmpdir) is False and msgs:
+                        break
+                    spin(20)
+            wait_tasks(self.win)
+            self.assertFalse(os.path.exists(tmpdir))          # temporärer Ordner aufgeräumt
+            self.assertIn(want, msgs[-1])
+        self.assertEqual(self.errors, [])
+
+    def test_about_menu_button(self):
+        if not qtapp.IS_LINUX:
+            self.skipTest("nur Linux")
+        msgs = []
+        self.win.status = msgs.append
+        with mock.patch.dict(os.environ, {"HOME": self.tmp, "APPIMAGE": "/x/SDM.AppImage"}):
+            self.win.about.menu_btn.click()
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, ".local/share/applications/sdm-linux.desktop")))
+        self.assertEqual(len(msgs), 1)
+
+    def test_player(self):
+        p = self.win.player
+        events = []
+        p.changed.connect(events.append)
+        with mock.patch.object(qtapp.Player, "backend",
+                               staticmethod(lambda: [sys.executable, "-c", "import sys"])):
+            p.play(("EN", 0, "orig"), appcore.wav_bytes(tone(400, 0.05)))
+            for _ in range(100):
+                if p.key is None:
+                    break
+                spin(30)
+        self.assertEqual(events, [("EN", 0, "orig"), None])
+        with mock.patch.object(qtapp.Player, "backend", staticmethod(lambda: None)):
+            if sys.platform != "win32":
+                self.assertRaises(RuntimeError, p.play, "k", b"")
+
+    def test_model_switch_keeps_matching_firmware(self):
+        self.win.set_model("30KV2")
+        self.assertIsNotNone(self.core.session)
+
+
+class TestQtGerman(QtCase):
+    lang = "de"
+
+    def test_german_texts(self):
+        self.assertEqual(self.win.nav.item(2).text(), "Sprachansagen")
+        self.assertEqual(self.win.prompts.table.item(0, 1).text(), "Ansage 0")
+        self.assertIn(",", self.win.prompts.table.item(0, 2).text())
+        self.win.prompts.trim.setChecked(False)
+        self.win.prompts.replace(0, self.audio(2.0))
+        wait_tasks(self.win.prompts)
+        self.assertIn("Platz ist nur für", self.errors[0][1])
+
+
+if __name__ == "__main__":
+    unittest.main()

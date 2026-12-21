@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDM Linux</title>
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f0f2f5; --border: #dfe3e8;
+  --text: #1c2128; --muted: #5f6b7a; --accent: #0f766e; --accent-2: #0d5f59;
+  --accent-soft: #e2f3f1; --warn: #a15c00; --warn-soft: #fff4e0; --bad: #b42318; --bad-soft: #fdecea;
+  --ok: #157f3d; --ok-soft: #e5f5ea; --radius: 10px; --shadow: 0 1px 2px rgba(16,24,40,.06);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181d; --surface: #1d2127; --surface-2: #252a31; --border: #323943;
+    --text: #e6e9ed; --muted: #9aa5b1; --accent: #2bb3a6; --accent-2: #4fc7bb;
+    --accent-soft: #163a37; --warn: #f0b35a; --warn-soft: #3a2c15; --bad: #ff8a80; --bad-soft: #3d1f1d;
+    --ok: #6fd391; --ok-soft: #173123; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", "Noto Sans", Cantarell, Ubuntu, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+header { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--border); }
+.bar-inner { max-width: 1040px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; white-space: nowrap; }
+.brand svg { color: var(--accent); }
+nav { display: flex; gap: 4px; background: var(--surface-2); padding: 3px; border-radius: 9px; }
+nav button { border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 550; }
+nav button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.spacer { flex: 1; }
+main { max-width: 1040px; margin: 0 auto; padding: 22px 20px 120px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 16px; }
+.card h2 { font-size: 16px; margin: 0; }
+.card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.card-head .spacer { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--surface-2); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-2); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.icon { padding: 6px; width: 34px; height: 34px; justify-content: center; border-radius: 50%; }
+select, input[type=search], input[type=text] { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 10px; }
+.field { display: flex; align-items: center; gap: 8px; }
+.grid2 { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; }
+.grid2 dt { color: var(--muted); } .grid2 dd { margin: 0; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 550; font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.badge.accent { background: var(--accent-soft); color: var(--accent); }
+.notice { border-radius: 8px; padding: 10px 14px; background: var(--surface-2); font-size: 14px; }
+.notice.warn { background: var(--warn-soft); color: var(--warn); }
+.notice.ok { background: var(--ok-soft); color: var(--ok); }
+.device { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.device:first-child { border-top: 0; }
+.device .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.device .name { font-weight: 600; }
+code, pre { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; }
+pre.cmd { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.progress { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+.progress > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+ol.steps { margin: 12px 0 0; padding-left: 24px; font-size: 14px; max-height: 340px; overflow: auto; }
+ol.steps li { padding: 2px 0; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.toolbar label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.list { margin-top: 6px; }
+.row { display: grid; grid-template-columns: 40px minmax(170px, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: 12px; padding: 8px 6px; border-top: 1px solid var(--border); border-radius: 6px; }
+.row:first-child { border-top: 0; }
+.row.drag { background: var(--accent-soft); outline: 2px dashed var(--accent); }
+.row.changed { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.row .title { font-weight: 600; font-variant-numeric: tabular-nums; }
+.row .sub { font-size: 13px; color: var(--muted); }
+.dur { height: 5px; background: var(--surface-2); border-radius: 99px; margin: 5px 0 3px; max-width: 220px; position: relative; overflow: hidden; }
+.dur > span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); opacity: .55; border-radius: 99px; }
+.dur > span.new { background: var(--accent); opacity: 1; }
+.newinfo { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; }
+.newinfo .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play.playing { background: var(--accent); color: #fff; border-color: var(--accent); }
+.empty { text-align: center; padding: 60px 20px; }
+.empty svg { color: var(--muted); }
+footer.dock { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); z-index: 4; }
+footer.dock .bar-inner { padding: 12px 20px; }
+#toasts { position: fixed; right: 18px; bottom: 84px; display: flex; flex-direction: column; gap: 8px; z-index: 10; max-width: min(440px, calc(100vw - 36px)); }
+.toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); font-size: 14px; }
+.toast.err { background: var(--bad); color: #fff; }
+.hidden { display: none !important; }
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: sp .8s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (max-width: 760px) {
+  .row { grid-template-columns: 40px 1fr auto; }
+  .row .newcol { grid-column: 2 / 4; }
+  .brand span { display: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect fill="currentColor" x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect fill="currentColor" x="3" y="14" width="4.5" height="7" rx="1.6"/><rect fill="currentColor" x="16.5" y="14" width="4.5" height="7" rx="1.6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect fill="none" stroke="currentColor" stroke-width="2" x="5" y="11" width="14" height="9" rx="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+
+<header>
+  <div class="bar-inner">
+    <div class="brand"><svg width="24" height="24"><use href="#i-head"/></svg><span>SDM Linux</span></div>
+    <nav role="tablist">
+      <button role="tab" data-tab="device" aria-selected="true">Gerät</button>
+      <button role="tab" data-tab="firmware" aria-selected="false">Firmware</button>
+      <button role="tab" data-tab="prompts" aria-selected="false">Ansagen</button>
+    </nav>
+    <div class="spacer"></div>
+    <label class="field small muted">Modell
+      <select id="model" aria-label="Modell"></select>
+    </label>
+    <button class="btn ghost small" id="quit" title="Oberfläche beenden">Beenden</button>
+  </div>
+</header>
+
+<main>
+  <!-- ======================= Gerät ======================= -->
+  <section id="tab-device">
+    <div class="card">
+      <div class="card-head"><h2>Angeschlossenes Headset</h2><div class="spacer"></div>
+        <button class="btn" id="rescan"><svg width="16" height="16"><use href="#i-refresh"/></svg>Neu suchen</button></div>
+      <div id="devlist" class="muted">Suche …</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Zugriffsrechte (udev)</h2><div class="spacer"></div><span id="udev-badge"></span></div>
+      <div id="udev"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>So geht es weiter</h2></div>
+      <ol class="small" style="margin:0;padding-left:20px">
+        <li>Unter <b>Firmware</b> die neueste Firmware von Sena laden (wird mit MD5 geprüft).</li>
+        <li>Unter <b>Ansagen</b> anhören, eigene Sounds hineinziehen und eine neue Firmware-Datei speichern.</li>
+        <li>Aufs Headset schreiben ist <b>gesperrt</b>, bis der Ablauf an einem echten Gerät geprüft ist.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ======================= Firmware ======================= -->
+  <section id="tab-firmware" class="hidden">
+    <div class="card">
+      <div class="card-head"><h2>Neueste Firmware von Sena</h2></div>
+      <div class="toolbar">
+        <label class="field">Sprache <select id="srv-lang"></select></label>
+        <button class="btn" id="check">Prüfen</button>
+        <button class="btn primary" id="download"><svg width="16" height="16"><use href="#i-down"/></svg>Herunterladen</button>
+        <span id="check-out" class="muted small"></span>
+      </div>
+      <div class="progress hidden" id="dl-prog"><span></span></div>
+      <div class="small muted" id="dl-msg" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Geladene Firmware</h2><div class="spacer"></div>
+        <label class="btn"><svg width="16" height="16"><use href="#i-up"/></svg>Datei öffnen …
+          <input type="file" id="fw-file" accept=".img" class="hidden"></label></div>
+      <div id="fw-info" class="muted">Noch keine Firmware geladen.</div>
+      <div id="cache-box" class="hidden" style="margin-top:14px">
+        <div class="toolbar"><label class="field small">Im Cache <select id="cache-sel"></select></label>
+          <button class="btn small" id="cache-load">Laden</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Aufs Headset übertragen</h2><div class="spacer"></div>
+        <span class="badge warn"><svg width="12" height="12" style="vertical-align:-1px"><use href="#i-lock"/></svg> gesperrt</span></div>
+      <p class="small muted" style="margin-top:0">Der Probelauf zeigt Schritt für Schritt, was beim Update gesendet würde. Dabei wird kein Gerät geöffnet.</p>
+      <div class="toolbar">
+        <button class="btn" id="plan">Probelauf anzeigen</button>
+        <button class="btn" disabled title="Gesperrt">Übertragen</button>
+      </div>
+      <div id="plan-out"></div>
+    </div>
+  </section>
+
+  <!-- ======================= Ansagen ======================= -->
+  <section id="tab-prompts" class="hidden">
+    <div id="p-empty" class="card empty">
+      <svg width="48" height="48"><use href="#i-head"/></svg>
+      <h2 style="margin:10px 0 6px">Keine Firmware geladen</h2>
+      <p class="muted">Lade zuerst unter „Firmware“ die neueste Firmware oder öffne eine .img-Datei.</p>
+      <button class="btn primary" data-goto="firmware">Zur Firmware</button>
+    </div>
+    <div id="p-main" class="hidden">
+      <div class="card">
+        <div class="toolbar">
+          <label class="field">Sprache <select id="lang"></select></label>
+          <input type="search" id="filter" placeholder="Nummer suchen" style="width:140px" aria-label="Nummer suchen">
+          <label title="Ist ein Sound länger als die alte Ansage, wird er am Ende sanft gekürzt."><input type="checkbox" id="opt-trim" checked> Zu lange Sounds kürzen</label>
+          <label title="Gleiche Nummer in allen Sprachen ersetzen"><input type="checkbox" id="opt-all"> In allen Sprachen</label>
+          <label class="field" title="Lautstärke relativ zur Original-Ansage">Lautstärke
+            <input type="range" id="opt-gain" min="-12" max="12" step="1" value="0" style="width:110px">
+            <span id="gain-val" class="small" style="width:46px">0 dB</span></label>
+        </div>
+        <div class="small muted" style="margin-top:10px" id="p-hint">Tipp: Eine Audiodatei (WAV, MP3, OGG, FLAC …) einfach auf eine Zeile ziehen. Sie wird automatisch auf 8 kHz mono umgerechnet und an die Lautstärke der Original-Ansage angepasst.</div>
+        <div class="notice warn small hidden" id="p-noffmpeg" style="margin-top:10px">ffmpeg ist nicht installiert: Es gehen nur WAV-Dateien.</div>
+      </div>
+      <div class="card" style="padding-top:8px;padding-bottom:8px">
+        <div class="list" id="list"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="dock hidden" id="dock">
+  <div class="bar-inner">
+    <span id="dock-txt" class="small"></span>
+    <div class="spacer"></div>
+    <button class="btn ghost small" id="export">Alle als ZIP</button>
+    <button class="btn small" id="reset-all">Alle zurücksetzen</button>
+    <button class="btn primary" id="build"><svg width="16" height="16"><use href="#i-down"/></svg>Neue Firmware speichern</button>
+  </div>
+</footer>
+<div id="toasts" aria-live="polite"></div>
+<input type="file" id="audio-file" accept="audio/*,.wav,.mp3,.ogg,.oga,.flac,.m4a,.aac,.opus" class="hidden">
+
+<script>
+"use strict";
+const qs = new URLSearchParams(location.search);
+const TOKEN = qs.get("t") || sessionStorage.getItem("sdmToken") || "";
+if (qs.get("t")) { sessionStorage.setItem("sdmToken", TOKEN); history.replaceState(null, "", "/"); }
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sec = x => x.toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " s";
+const bytes = n => n >= 1048576 ? (n / 1048576).toLocaleString("de-DE", {maximumFractionDigits: 2}) + " MB"
+                 : n >= 1024 ? (n / 1024).toLocaleString("de-DE", {maximumFractionDigits: 1}) + " KB" : n + " B";
+const hex4 = n => n == null ? "–" : "0x" + n.toString(16).padStart(4, "0");
+const icon = (id, s = 16) => `<svg width="${s}" height="${s}"><use href="#${id}"/></svg>`;
+
+function toast(msg, err = false) {
+  const t = document.createElement("div");
+  t.className = "toast" + (err ? " err" : "");
+  t.textContent = msg;
+  $("#toasts").append(t);
+  setTimeout(() => t.remove(), err ? 9000 : 4500);
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({"X-SDM-Token": TOKEN}, opts.headers || {});
+  let body = opts.body;
+  if (opts.json !== undefined) { body = JSON.stringify(opts.json); headers["Content-Type"] = "application/json"; }
+  const r = await fetch("/api/" + path, {method: opts.method || (body ? "POST" : "GET"), headers, body});
+  if (opts.raw) {
+    if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error; } catch {} throw new Error(m); }
+    return r;
+  }
+  let data = null;
+  try { data = await r.json(); } catch { data = {error: r.statusText}; }
+  if (!r.ok) throw new Error(data.error || ("Fehler " + r.status));
+  return data;
+}
+const T = p => p + (p.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(TOKEN);
+
+const S = { state: null, lang: null, rows: [], target: null, playing: null };
+
+// ---------------------------------------------------------------- Tabs
+function showTab(name) {
+  $$("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  ["device", "firmware", "prompts"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== name));
+  updateDock();
+  if (name === "prompts") loadPrompts();
+}
+$$("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) showTab(g.dataset.goto); });
+
+// ---------------------------------------------------------------- Zustand
+async function refreshState() {
+  S.state = await api("state");
+  const st = S.state;
+  const m = $("#model");
+  m.innerHTML = st.models.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join("");
+  m.value = st.model;
+  const sl = $("#srv-lang");
+  if (!sl.options.length) {
+    sl.innerHTML = st.server_languages.map(l => `<option>${esc(l)}</option>`).join("");
+    sl.value = "German";
+  }
+  renderFirmware();
+  const langs = Object.keys(st.languages);
+  if (langs.length) {
+    const sel = $("#lang");
+    if (!S.lang || !langs.includes(S.lang)) S.lang = langs.includes("GM") ? "GM" : langs[0];
+    sel.innerHTML = langs.map(k => `<option value="${k}">${esc(st.languages[k])} (${k})</option>`).join("");
+    sel.value = S.lang;
+  }
+  $("#p-empty").classList.toggle("hidden", !!st.firmware);
+  $("#p-main").classList.toggle("hidden", !st.firmware);
+  $("#p-noffmpeg").classList.toggle("hidden", st.ffmpeg);
+  updateDock();
+}
+$("#model").onchange = async e => {
+  try { await api("model", {json: {model: e.target.value}}); S.rows = []; await refreshState();
+        if (!$("#tab-prompts").classList.contains("hidden")) loadPrompts(); }
+  catch (err) { toast(err.message, true); }
+};
+
+// ---------------------------------------------------------------- Gerät
+async function loadDevices() {
+  const box = $("#devlist");
+  box.innerHTML = `<span class="spin"></span> Suche …`;
+  try {
+    const d = await api("devices");
+    if (d.error) box.innerHTML = `<div class="notice warn small">USB-Suche eingeschränkt: ${esc(d.error)}</div>`;
+    else if (!d.devices.length) box.innerHTML = `<div class="muted">Kein Sena-Headset gefunden. Headset einschalten und mit einem <b>Datenkabel</b> (nicht nur Ladekabel) anschließen, dann „Neu suchen“.</div>`;
+    else box.innerHTML = d.devices.map(x => `
+      <div class="device">
+        <div class="ico">${icon("i-head", 22)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="name">${esc(x.name)} ${x.update_mode ? '<span class="badge warn">Update-Modus</span>' : ""}</div>
+          <div class="small muted">USB ${esc(x.usb_id)} · ${x.hidraw.length ? esc(x.hidraw.join(", ")) : "kein hidraw-Knoten"}</div>
+        </div>
+        ${x.access ? '<span class="badge ok">Zugriff ok</span>' : '<span class="badge bad">kein Zugriff</span>'}
+        ${x.model && S.state && x.model !== S.state.model ? `<button class="btn small" data-model="${x.model}">Als Modell wählen</button>` : ""}
+      </div>`).join("");
+    $$("[data-model]", box).forEach(b => b.onclick = () => { $("#model").value = b.dataset.model; $("#model").onchange({target: $("#model")}); });
+    const u = d.udev;
+    $("#udev-badge").innerHTML = u.installed.length ? '<span class="badge ok">installiert</span>' : '<span class="badge warn">fehlt</span>';
+    $("#udev").innerHTML = u.installed.length
+      ? `<div class="small muted">Regel gefunden: <code>${esc(u.installed[0])}</code>. Normale Nutzer dürfen das Headset ansprechen.</div>`
+      : `<div class="small">Ohne diese Regel darf nur root das Headset ansprechen. Einmalig im Terminal ausführen, danach das Headset neu anstecken:</div>
+         <pre class="cmd" id="udev-cmd">${esc(u.command)}</pre>
+         <button class="btn small" id="copy-udev">Befehl kopieren</button>`;
+    const c = $("#copy-udev");
+    if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(u.command); toast("Befehl kopiert."); } catch { toast("Kopieren nicht möglich – bitte markieren.", true); } };
+  } catch (err) { box.innerHTML = `<div class="notice warn small">${esc(err.message)}</div>`; }
+}
+$("#rescan").onclick = loadDevices;
+
+// ---------------------------------------------------------------- Firmware
+function renderFirmware() {
+  const st = S.state, fw = st.firmware, box = $("#fw-info");
+  if (!fw) box.innerHTML = `<span class="muted">Noch keine Firmware geladen.</span>`;
+  else {
+    const model = st.models.find(m => m.pid === fw.model_pid);
+    box.innerHTML = `
+      <dl class="grid2" style="margin:0">
+        <dt>Datei</dt><dd><b>${esc(fw.file || "–")}</b> <span class="muted small">(${bytes(fw.size)})</span></dd>
+        <dt>Version</dt><dd>${esc(fw.version || "–")}</dd>
+        <dt>Modell</dt><dd>${model ? esc(model.name) : "unbekannt"} <span class="muted small">${hex4(fw.model_pid)}</span></dd>
+        <dt>Ansagen</dt><dd>${fw.languages.length} Sprachen × ${Object.values(fw.prompts_per_language)[0] || 0} · <span class="badge ok">unsigniert, änderbar</span></dd>
+      </dl>
+      ${fw.modules.length ? `<table><thead><tr><th>Modul</th><th>Rolle</th><th>Ziel</th><th class="num">Größe</th><th>Prüfsumme</th></tr></thead><tbody>
+        ${fw.modules.map(m => `<tr><td><code>${esc(m.name)}</code></td><td>${esc(m.role)}</td><td class="muted">${m.target ?? "–"}</td>
+          <td class="num">${bytes(m.size)}</td><td>${m.md5_ok ? '<span class="badge ok">MD5 ok</span>' : '<span class="badge bad">falsch</span>'}</td></tr>`).join("")}
+      </tbody></table>` : ""}`;
+  }
+  const cache = st.cache || [];
+  $("#cache-box").classList.toggle("hidden", !cache.length);
+  $("#cache-sel").innerHTML = cache.map(c => `<option value="${esc(c.path)}"${fw && fw.path === c.path ? " selected" : ""}>${esc(c.file)}${c.uploaded ? " (eigene)" : ""} – ${esc(c.model || hex4(c.model_pid))}</option>`).join("");
+}
+$("#check").onclick = async () => {
+  const out = $("#check-out");
+  out.innerHTML = `<span class="spin"></span> frage Sena-Server …`;
+  try {
+    const r = await api(`check?model=${encodeURIComponent(S.state.model)}&language=${encodeURIComponent($("#srv-lang").value)}`);
+    out.innerHTML = `Neueste Version: <b>v${esc(r.version)}</b> · <code>${esc(r.file)}</code> ${r.cached ? '<span class="badge ok">schon geladen</span>' : ""}`;
+  } catch (err) { out.textContent = ""; toast(err.message, true); }
+};
+$("#download").onclick = async () => {
+  const btn = $("#download"), prog = $("#dl-prog"), msg = $("#dl-msg");
+  btn.disabled = true; prog.classList.remove("hidden"); prog.firstElementChild.style.width = "0";
+  try {
+    const {job} = await api("download", {json: {model: S.state.model, language: $("#srv-lang").value}});
+    for (;;) {
+      await new Promise(r => setTimeout(r, 400));
+      const j = await api("job?id=" + job);
+      const pct = j.total ? Math.round(100 * j.done / j.total) : 0;
+      prog.firstElementChild.style.width = pct + "%";
+      msg.textContent = j.message + (j.total && j.state === "läuft" ? ` ${pct} %` : "");
+      if (j.state === "fertig") { toast("Firmware bereit: " + j.result.file); S.rows = []; await refreshState(); break; }
+      if (j.state === "fehler") throw new Error(j.message);
+    }
+  } catch (err) { toast(err.message, true); msg.textContent = ""; }
+  finally { btn.disabled = false; setTimeout(() => prog.classList.add("hidden"), 1500); }
+};
+$("#fw-file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try { await api("upload", {body: f, headers: {"X-Filename": encodeURIComponent(f.name)}}); S.rows = []; await refreshState(); toast("Geöffnet: " + f.name); }
+  catch (err) { toast(err.message, true); }
+};
+$("#cache-load").onclick = async () => {
+  try { await api("load", {json: {path: $("#cache-sel").value}}); S.rows = []; await refreshState(); toast("Firmware geladen."); }
+  catch (err) { toast(err.message, true); }
+};
+$("#plan").onclick = async () => {
+  const out = $("#plan-out");
+  out.innerHTML = `<p><span class="spin"></span> erstelle Plan …</p>`;
+  try {
+    const p = await api("plan");
+    out.innerHTML = p.supported
+      ? `<div class="notice small" style="margin-top:12px">${p.steps.length} Schritte · kein Gerät geöffnet. ${esc(p.flash_reason || "")}</div>
+         <ol class="steps">${p.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`
+      : `<div class="notice warn small" style="margin-top:12px">${esc(p.message)}</div>`;
+  } catch (err) { out.innerHTML = ""; toast(err.message, true); }
+};
+
+// ---------------------------------------------------------------- Ansagen
+async function loadPrompts() {
+  if (!S.state || !S.state.firmware) return;
+  try {
+    const r = await api("prompts?lang=" + S.lang);
+    S.rows = r.rows;
+    renderPrompts();
+  } catch (err) { toast(err.message, true); }
+}
+function renderPrompts() {
+  const f = $("#filter").value.trim();
+  const rows = S.rows.filter(r => !f || String(r.num).includes(f));
+  const max = Math.max(1, ...S.rows.map(r => r.capacity_seconds));
+  $("#list").innerHTML = rows.length ? rows.map(r => {
+    const rep = r.replacement;
+    const key = `${r.lang}/${r.num}`;
+    return `<div class="row${rep ? " changed" : ""}" data-num="${r.num}">
+      <button class="btn icon play${S.playing === key + ":orig" ? " playing" : ""}" data-play="orig" title="Original anhören" aria-label="Original ${r.num} anhören">${icon(S.playing === key + ":orig" ? "i-stop" : "i-play")}</button>
+      <div style="min-width:0">
+        <div class="title">Ansage ${r.num}</div>
+        <div class="dur"><span style="width:${100 * r.seconds / max}%"></span>${rep ? `<span class="new" style="width:${100 * rep.seconds / max}%;height:50%;top:50%"></span>` : ""}</div>
+        <div class="sub">${sec(r.seconds)}${r.shared_with.length ? ` · teilt Daten mit ${esc(r.shared_with.join(", "))}` : ""}</div>
+      </div>
+      <div class="newcol">${rep ? `<div class="newinfo">
+          <button class="btn icon play${S.playing === key + ":new" ? " playing" : ""}" data-play="new" title="Neuen Sound anhören (so klingt er im Headset)" aria-label="Neuen Sound ${r.num} anhören">${icon(S.playing === key + ":new" ? "i-stop" : "i-play")}</button>
+          <span class="txt"><b>neu:</b> ${esc(rep.source)} · ${sec(rep.seconds)}${rep.trimmed ? ' <span class="badge warn">gekürzt</span>' : ""}${rep.targets.length > 1 ? ` <span class="badge accent">${rep.targets.length}×</span>` : ""}</span>
+          <button class="btn icon ghost" data-undo title="Zurücksetzen" aria-label="Ansage ${r.num} zurücksetzen">${icon("i-undo")}</button>
+        </div>` : ""}</div>
+      <button class="btn small" data-replace>${icon("i-up")}${rep ? "Anderer Sound" : "Ersetzen …"}</button>
+    </div>`;
+  }).join("") : `<div class="muted" style="padding:16px">Keine Ansage gefunden.</div>`;
+  updateDock();
+}
+$("#lang").onchange = e => { S.lang = e.target.value; stopAudio(); loadPrompts(); };
+$("#filter").oninput = renderPrompts;
+$("#opt-gain").oninput = e => $("#gain-val").textContent = (e.target.value > 0 ? "+" : "") + e.target.value + " dB";
+
+const audio = new Audio();
+audio.onended = () => { S.playing = null; renderPrompts(); };
+function stopAudio() { audio.pause(); S.playing = null; }
+function play(num, which) {
+  const key = `${S.lang}/${num}:${which}`;
+  if (S.playing === key) { stopAudio(); renderPrompts(); return; }
+  audio.src = T(`/api/audio?lang=${S.lang}&num=${num}&which=${which}&_=${Date.now()}`);
+  audio.play().then(() => { S.playing = key; renderPrompts(); }).catch(err => toast("Abspielen nicht möglich: " + err.message, true));
+}
+
+async function replaceWith(num, file) {
+  const row = $(`.row[data-num="${num}"]`);
+  if (row) row.style.opacity = .6;
+  const q = `lang=${S.lang}&num=${num}&trim=${$("#opt-trim").checked ? 1 : 0}&gain=${$("#opt-gain").value}&all=${$("#opt-all").checked ? 1 : 0}`;
+  try {
+    const rep = await api("replace?" + q, {body: file, headers: {"X-Filename": encodeURIComponent(file.name)}});
+    toast(`Ansage ${num}: ${file.name} → ${sec(rep.seconds)}${rep.trimmed ? " (gekürzt)" : ""}${rep.targets.length > 1 ? `, ${rep.targets.length} Stellen` : ""}`);
+    await refreshState(); await loadPrompts();
+  } catch (err) { toast(err.message, true); if (row) row.style.opacity = 1; }
+}
+
+$("#list").addEventListener("click", async e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const num = +row.dataset.num;
+  const p = e.target.closest("[data-play]");
+  if (p) return play(num, p.dataset.play);
+  if (e.target.closest("[data-replace]")) { S.target = num; $("#audio-file").click(); return; }
+  if (e.target.closest("[data-undo]")) {
+    try { await api("undo", {json: {lang: S.lang, num}}); stopAudio(); await refreshState(); await loadPrompts(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+$("#audio-file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f && S.target != null) replaceWith(S.target, f); };
+$("#list").addEventListener("dragover", e => { const row = e.target.closest(".row"); if (!row) return; e.preventDefault();
+  $$(".row.drag").forEach(r => r !== row && r.classList.remove("drag")); row.classList.add("drag"); });
+$("#list").addEventListener("dragleave", e => { const row = e.target.closest(".row"); if (row && !row.contains(e.relatedTarget)) row.classList.remove("drag"); });
+$("#list").addEventListener("drop", e => { const row = e.target.closest(".row"); if (!row) return; e.preventDefault(); row.classList.remove("drag");
+  const f = e.dataTransfer.files[0]; if (f) replaceWith(+row.dataset.num, f); });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+// ---------------------------------------------------------------- Dock
+function updateDock() {
+  const st = S.state;
+  const show = st && st.firmware && !$("#tab-prompts").classList.contains("hidden");
+  $("#dock").classList.toggle("hidden", !show);
+  if (!show) return;
+  const n = st.replacements.length;
+  const places = st.replacements.reduce((a, r) => a + r.targets.length, 0);
+  $("#dock-txt").innerHTML = n ? `<b>${n}</b> Ansage${n === 1 ? "" : "n"} geändert${places > n ? ` (${places} Stellen)` : ""} · Original bleibt unverändert`
+                               : `<span class="muted">Noch nichts geändert</span>`;
+  $("#build").disabled = !n; $("#reset-all").disabled = !n;
+}
+async function saveBlob(path, fallback) {
+  const r = await api(path, {raw: true});
+  const cd = r.headers.get("Content-Disposition") || "";
+  const name = (cd.match(/filename="([^"]+)"/) || [])[1] || fallback;
+  const blob = await r.blob();
+  const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: name});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  return {name, report: r.headers.get("X-SDM-Report")};
+}
+$("#build").onclick = async () => {
+  const b = $("#build"); b.disabled = true;
+  try {
+    const {name, report} = await saveBlob("build", "firmware-eigene-ansagen.img");
+    const rep = report ? JSON.parse(report) : null;
+    toast(`Gespeichert: ${name}${rep ? ` · ${rep.changed_bytes.toLocaleString("de-DE")} Byte geändert, alle Prüfsummen neu berechnet` : ""}. Nichts wurde aufs Headset geschrieben.`);
+  } catch (err) { toast(err.message, true); }
+  finally { updateDock(); }
+};
+$("#export").onclick = async () => { try { const {name} = await saveBlob("export?lang=" + S.lang, "ansagen.zip"); toast("Exportiert: " + name); } catch (err) { toast(err.message, true); } };
+$("#reset-all").onclick = async () => { try { await api("undo", {json: {all: true}}); stopAudio(); await refreshState(); await loadPrompts(); toast("Alle Änderungen verworfen."); } catch (err) { toast(err.message, true); } };
+
+$("#quit").onclick = async () => {
+  try { await api("quit", {method: "POST", json: {}}); } catch {}
+  document.body.innerHTML = `<main><div class="card empty"><h2>SDM Linux ist beendet</h2><p class="muted">Das Fenster kann geschlossen werden.</p></div></main>`;
+  setTimeout(() => window.close(), 300);
+};
+
+// ---------------------------------------------------------------- Start
+setInterval(() => api("ping").catch(() => {}), 20000);
+(async () => {
+  if (!TOKEN) { document.body.innerHTML = `<main><div class="card empty"><h2>Zugangs-Token fehlt</h2><p class="muted">Bitte die Oberfläche mit <code>sdm-linux gui</code> starten.</p></div></main>`; return; }
+  try { await refreshState(); } catch (err) { toast(err.message, true); return; }
+  loadDevices();
+  if (S.state.firmware) showTab("device");
+})();
+</script>
+</body>
+</html>
