@@ -4,6 +4,7 @@ Qt-Tests laufen nur, wenn PySide6 installiert ist (z. B. ``.venv/bin/python -m u
 Es wird nie ein Gerät geöffnet und nichts aus dem Netz geladen.
 """
 import math
+import json
 import os
 import pathlib
 import shutil
@@ -241,6 +242,16 @@ class TestAppCore(unittest.TestCase):
             Fake.ids = (3, 0x046D, 0xC52B)                                           # fremdes Gerät: nichts senden
             self.assertIsNone(appcore.read_installed_version(dev))
             self.assertEqual(len(sent), n)
+
+    def test_player_name_args(self):
+        with mock.patch.object(qtapp, "_pw_play_has_properties", return_value=True):
+            args = qtapp.player_name_args("/usr/bin/pw-play")
+        self.assertEqual(args[0], "-P")
+        self.assertEqual(json.loads(args[1])["application.name"], qtapp.APP_NAME)
+        with mock.patch.object(qtapp, "_pw_play_has_properties", return_value=False):   # alte Version
+            self.assertEqual(qtapp.player_name_args("/usr/bin/pw-play"), [])
+        self.assertIn(f"--client-name={qtapp.APP_NAME}", qtapp.player_name_args("/usr/bin/paplay"))
+        self.assertEqual(qtapp.player_name_args("/usr/bin/aplay"), [])
 
     def test_second_chip_belongs_to_headset(self):
         def dev(pid, access=True):

@@ -7,6 +7,8 @@ Es wird nie etwas auf das Headset geschrieben (Aufspielen gesperrt).
 """
 from __future__ import annotations
 
+import functools
+import json
 import os
 import shutil
 import subprocess
@@ -99,6 +101,28 @@ def run_task(owner: QObject, fn: Callable, done=None, failed=None, progress=None
 # =============================================================================
 # Abspielen (ohne QtMultimedia: pw-play/paplay/aplay bzw. winsound)
 # =============================================================================
+@functools.lru_cache(maxsize=None)
+def _pw_play_has_properties(path: str) -> bool:
+    try:
+        return "--properties" in subprocess.run([path, "--help"], capture_output=True, text=True,
+                                                errors="replace", timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def player_name_args(path: str) -> list[str]:
+    """Name und Symbol für die Lautstärkeregelung (sonst stünde dort „pw-play“ oder „paplay“)."""
+    exe, title = os.path.basename(path), _("Voice prompt")
+    if exe == "pw-play" and _pw_play_has_properties(path):
+        props = {"application.name": APP_NAME, "application.id": APP_ID, "node.name": APP_ID,
+                 "application.icon-name": APP_ID, "media.name": title}
+        return ["-P", json.dumps(props, ensure_ascii=False)]
+    if exe == "paplay":
+        return [f"--client-name={APP_NAME}", f"--stream-name={title}",
+                f"--property=application.icon-name={APP_ID}"]
+    return []
+
+
 class Player(QObject):
     changed = Signal(object)                              # Schlüssel oder None
 
@@ -134,6 +158,7 @@ class Player(QObject):
         cmd = self.backend()
         if not cmd:
             raise RuntimeError(_("No audio player found (pw-play, paplay or aplay)."))  # macOS: afplay
+        cmd = [*cmd, *player_name_args(cmd[0])]
         self.proc = subprocess.Popen([*cmd, path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.key = key
         self.changed.emit(key)

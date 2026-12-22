@@ -60,6 +60,7 @@ DE: dict[str, str] = {
     "3. Get the latest firmware": "3. Neueste Firmware holen",
     "Searching …": "Suche …",
     "in update mode": "im Update-Modus",
+    "Voice prompt": "Sprachansage",
     "installed firmware: {version}": "installierte Firmware: {version}",
     "Switch the headset on and connect it with a USB data cable (a charge-only cable will not work).":
         "Headset einschalten und mit einem USB-Datenkabel anschließen (ein reines Ladekabel "
