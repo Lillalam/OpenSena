@@ -29,7 +29,7 @@ jobs:
       - name: Unit tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -W error -m unittest discover -s tests
+        run: python -W error tools/ci_unittest.py
 
   appimage:
     needs: test
@@ -67,7 +67,7 @@ jobs:
       - name: Unit tests (Windows)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m unittest discover -s tests
+        run: python tools/ci_unittest.py
       - name: Build Windows program (unsigned)
         run: python tools/build_windows.py
       - uses: actions/upload-artifact@v4
@@ -89,7 +89,7 @@ jobs:
       - name: Unit tests (macOS)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m unittest discover -s tests
+        run: python tools/ci_unittest.py
       - name: Build macOS app and disk image (ad-hoc signed, not notarized)
         run: python tools/build_macos.py
       - uses: actions/upload-artifact@v4
