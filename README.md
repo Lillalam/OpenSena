@@ -13,14 +13,14 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 ![SDM Linux – voice prompts](docs/screenshots/prompts-en.png)
 
 > [!WARNING]
-> **Beta.** This first version has not yet been tested on a real headset, and the Windows and macOS
-> versions not yet on real computers. Please [report problems](../../issues) – that helps a lot.
+> **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.2); the Windows and macOS
+> versions have not been tested on real computers yet. Please [report problems](../../issues) – that helps a lot.
 
 > [!IMPORTANT]
 > SDM Linux is an **unofficial** project, not made by or affiliated with Sena Technologies.
-> **Installing firmware on the headset is disabled** in this version: the update procedure has not
-> yet been tested on a real headset. The app creates the customized firmware *file*; it never
-> writes to your headset.
+> **Installing on the headset is disabled** in this version. The app creates the customized firmware
+> *file*; it does not write to your headset. Transferring custom voice prompts has worked on a real
+> 30K V2 in development tests; the main firmware has never been written with this tool.
 
 ## Your own voice prompts in three steps
 
@@ -33,6 +33,11 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
    language at once.
 3. **Save** – **Save new firmware …** writes a new `.img` file with all checksums recalculated.
    The original stays untouched.
+
+**Longer sounds** *(newer than 0.1.0-beta.1)*: normally a new sound can only be as long as the
+original. With *Space for longer sounds …* you choose languages you do not need, e.g. Chinese and
+Spanish – that frees more than 200 seconds. If one of those languages is selected on the headset, it
+plays English instead. A single sound can be up to 16 seconds long.
 
 **Editing many prompts at once:** *Export as WAV …* saves all prompts of a language as
 `GM/0.wav`, `GM/1.wav`, … – edit or replace them in Audacity or any audio editor, then
@@ -48,7 +53,7 @@ procedure, English and German, light and dark mode.
 
 | Headset | Custom prompts | Latest firmware from Sena | Installing on the headset |
 |---|---|---|---|
-| Sena 30K V2 (firmware 4.5.x) | ✅ | ✅ | 🔒 not yet (untested) |
+| Sena 30K V2 (firmware 4.5.x) | ✅ tested on a headset | ✅ | 🔒 not yet |
 | Sena 30K (firmware 3.x) | ✅ | ✅ | 🔒 not yet (untested) |
 
 ## Download

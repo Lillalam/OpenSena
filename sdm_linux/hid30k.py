@@ -761,6 +761,8 @@ def check_prompts_section(plan: UpdatePlan) -> Section:
 
 def run_prompts_v2(plan: UpdatePlan, opener: Callable[[int], Transport], *,
                    dry_run: bool = True,
+                   expect_version: Optional[tuple] = None,
+                   stage: Optional[Callable[[str, int, int], None]] = None,
                    progress: Optional[Callable[[str, float], None]] = None) -> dict:
     """Nur die Sprachansagen (vp.bin) eines 30K V2 übertragen.
 
@@ -778,24 +780,36 @@ def run_prompts_v2(plan: UpdatePlan, opener: Callable[[int], Transport], *,
         if progress:
             progress(msg, frac)
 
+    def at(name: str, done: int = 0):
+        if stage:
+            stage(name, done, blocks)
+
     if dry_run:
         note(f"Würde senden: 01 05 01, {blocks} Blöcke 01 06 ({sec.length} B), 01 07 – nur an 0x3211")
         return res
     dev = opener(plan.model_pid)
     try:
         hid = Hid30k(dev)
+        at("check")
         res["version"] = hid.version()                        # antwortet das Gerät überhaupt?
+        if expect_version and tuple(res["version"][:len(expect_version)]) != tuple(expect_version):
+            raise Hid30kError(f"Headset meldet Version {res['version']}, erwartet {expect_version}")
         note("Version " + ".".join(map(str, res["version"])))
+        at("prepare")
         hid.command(OP_BEGIN, bytes((sec.ident & 0xFF,)))
         note("Beginn bestätigt")
+        at("write")
         for i, chunk in enumerate(_chunks(sec.data, APP_BLOCK)):
             try:
                 hid.send_data(chunk)
             except (Hid30kError, OSError) as exc:
                 raise Hid30kError(f"{sec.name}: Abbruch bei Block {i + 1} von {blocks}: {exc}") from exc
             res["sent"] += len(chunk)
+            if (i + 1) % 20 == 0 or i + 1 == blocks:
+                at("write", i + 1)
             if (i + 1) % 100 == 0 or i + 1 == blocks:
                 note(f"Block {i + 1}/{blocks}", (i + 1) / blocks)
+        at("finish", blocks)
         hid.command(OP_END_SECTION)
         note("Ende bestätigt", 1.0)
     finally:

@@ -58,6 +58,51 @@ class TestPromptSession(unittest.TestCase):
         self.blob, self.files = make_firmware()
         self.s = PromptSession(self.blob, source_path="/x/30K-test.img")
 
+    def session_with_languages(self):
+        files = {f"/{L}_TARGET/{n}.prm": vp.encode_prompt(tone(300 + 40 * i + 15 * n, 0.5), paths=1)
+                 for i, L in enumerate(("EN", "GM", "CN", "SP")) for n in range(5)}
+        return PromptSession(vp.build_vp(files)), files
+
+    def test_give_up_languages_for_longer_sounds(self):
+        s, files = self.session_with_languages()
+        self.assertEqual(s.free_seconds(), 0.0)
+        with self.assertRaises(EditError):                        # Originalplatz: 0,5 s
+            s.prepare_samples("GM", 2, tone(900, 2.0), source_name="lang.wav", trim=False)
+        self.assertAlmostEqual(s.set_give_up(["CN", "sp"]), 5.0, delta=0.1)
+        rep = s.prepare_samples("GM", 2, tone(900, 2.0), source_name="lang.wav", trim=False)
+        self.assertEqual((rep.targets, rep.trimmed), (["/GM_TARGET/2.prm"], False))
+        self.assertAlmostEqual(s.free_seconds(), 3.5, delta=0.1)
+        out = PromptSession(s.build())
+        self.assertAlmostEqual(len(out.original_samples("GM", 2)) / vp.RATE, 2.0, delta=0.01)
+        self.assertEqual(out.img.read("/CN_TARGET/2.prm"), files["/EN_TARGET/2.prm"])
+        self.assertEqual(out.img.read("/GM_TARGET/3.prm"), files["/GM_TARGET/3.prm"])
+        self.assertEqual(len(out.blob), len(s.blob))
+
+    def test_give_up_limits(self):
+        s, _files = self.session_with_languages()
+        with self.assertRaises(EditError):
+            s.set_give_up(["EN"])                                 # Ersatzsprache
+        s.set_give_up(["CN"])
+        with self.assertRaises(EditError):
+            s.prepare_samples("CN", 1, tone(900, 0.2), source_name="x.wav")
+        rep = s.prepare_samples("GM", 1, tone(900, 9.0), source_name="x.wav", trim=True)
+        self.assertTrue(rep.trimmed)                              # 2,5 s frei + 0,5 s eigener Platz
+        self.assertAlmostEqual(rep.seconds, 3.0, delta=0.05)
+        s.build()
+        with self.assertRaises(EditError):
+            s.prepare_samples("GM", 2, tone(900, 2.0), source_name="y.wav", trim=False)
+        self.assertEqual(list(s.replacements), [("GM", 1)])
+        with self.assertRaises(EditError):
+            s.set_give_up([])                                     # der lange Sound braucht den Platz
+        with self.assertRaises(EditError):
+            s.set_give_up(["GM"])                                 # hat eigene Sounds
+        self.assertEqual(s.give_up, ("CN",))
+        s.clear()
+        self.assertEqual(s.set_give_up([]), 0.0)
+        rep = s.prepare_samples("GM", 1, tone(900, 0.2), source_name="x.wav", all_languages=True)
+        s.set_give_up(["CN"])                                     # „alle Sprachen“ stört nicht
+        self.assertEqual(PromptSession(s.build()).img.read("/CN_TARGET/1.prm"), rep.data)
+
     def test_no_change_builds_identical(self):
         self.assertEqual(self.s.build(), self.blob)
 

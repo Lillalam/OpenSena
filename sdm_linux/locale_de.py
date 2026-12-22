@@ -23,6 +23,95 @@ DE: dict[str, str] = {
     "that are too long” or choose a shorter sound.":
         "Der neue Sound ist {new} s lang, Platz ist nur für {cap} s. „Zu lange Sounds kürzen“ "
         "einschalten oder einen kürzeren Sound wählen.",
+    "{lang} cannot give up its space: the other languages play its prompts.":
+        "{lang} kann keinen Platz abgeben: Die anderen Sprachen spielen diese Ansagen.",
+    "There are own sounds for {lang}. Reset them first.":
+        "Für {lang} gibt es eigene Sounds. Bitte zuerst zurücksetzen.",
+    "{lang} gives up its space and plays {base}.":
+        "{lang} gibt den Platz ab und spielt {base}.",
+    "Prompt {lang}/{num} is longer than the original and needs the extra space. Reset it first.":
+        "Ansage {lang}/{num} ist länger als das Original und braucht den Zusatzplatz. Bitte zuerst zurücksetzen.",
+
+    # Platz abgeben und Aufspielen
+    "Installing voice prompts is not available for this firmware or system.":
+        "Ansagen aufspielen geht mit dieser Firmware oder auf diesem System nicht.",
+    "Connect exactly one Sena 30K V2 with a USB cable.":
+        "Bitte genau ein Sena 30K V2 per USB-Kabel anschließen.",
+    "There is no access to the headset yet. Set it up on the start page.":
+        "Es fehlt noch der Zugriff auf das Headset. Auf der Startseite einrichten.",
+    "The headset does not answer. Unplug it and plug it in again.":
+        "Das Headset antwortet nicht. Bitte ab- und wieder anstecken.",
+    "The headset runs firmware {have}, but these voice prompts belong to {want}. Load the matching firmware file.":
+        "Auf dem Headset läuft Firmware {have}, diese Ansagen gehören aber zu {want}. Bitte die passende Firmware-Datei laden.",
+    "Space for longer sounds":
+        "Platz für längere Sounds",
+    "Space for longer sounds …":
+        "Platz für längere Sounds …",
+    "Apply":
+        "Übernehmen",
+    "Cancel":
+        "Abbrechen",
+    "Close":
+        "Schließen",
+    "Install voice prompts":
+        "Ansagen aufspielen",
+    "Install these voice prompts on your 30K V2?":
+        "Diese Ansagen auf dein 30K V2 aufspielen?",
+    "Install now":
+        "Jetzt aufspielen",
+    "Installing … do not unplug the headset":
+        "Wird aufgespielt … Headset nicht abstecken",
+    "Transferring the voice prompts …":
+        "Ansagen werden übertragen …",
+    "Done":
+        "Fertig",
+    "The voice prompts are installed. Switch the headset off and on again to hear them.":
+        "Die Ansagen sind aufgespielt. Headset aus- und wieder einschalten, dann sind sie zu hören.",
+    "The transfer was interrupted. Voice prompts may be missing until it is repeated. The main firmware was not touched. Unplug the headset, plug it in again and try again.":
+        "Die Übertragung wurde unterbrochen. Bis sie wiederholt ist, können Ansagen fehlen. Die Haupt-Firmware wurde nicht angefasst. Headset ab- und wieder anstecken, dann noch einmal versuchen.",
+    "Nothing was written to the headset.":
+        "Auf das Headset wurde nichts geschrieben.",
+    "That did not work":
+        "Das hat nicht geklappt",
+    "Try again":
+        "Noch einmal",
+    "Languages you do not need can give up their space.":
+        "Sprachen, die du nicht brauchst, können ihren Platz abgeben.",
+    "Install on headset …":
+        "Aufs Headset aufspielen …",
+    "Tick the languages you do not need. Their space is used for longer sounds; if one of them is selected on the headset, it plays {base}.":
+        "Hake die Sprachen an, die du nicht brauchst. Ihr Platz wird für längere Sounds genutzt. Ist eine davon am Headset eingestellt, spielt es {base}.",
+    "One sound can be up to 16 seconds long.":
+        "Ein einzelner Sound kann bis zu 16 Sekunden lang sein.",
+    "No extra space":
+        "Kein zusätzlicher Platz",
+    "{s} seconds free":
+        "{s} Sekunden frei",
+    "Sena's original voice prompts":
+        "Senas originale Ansagen",
+    "{langs} give up their space":
+        "Platz geben ab: {langs}",
+    "Not available for this firmware or in this version.":
+        "Mit dieser Firmware oder in dieser Version nicht verfügbar.",
+    "This language has own sounds.":
+        "Für diese Sprache gibt es eigene Sounds.",
+    "about {s} s left":
+        "noch etwa {s} s",
+    "The space could not be changed.":
+        "Der Platz konnte nicht geändert werden.",
+    "Checking the headset …":
+        "Headset wird geprüft …",
+    "The headset is making room. This takes about 40 seconds; nothing seems to happen.":
+        "Das Headset macht Platz. Das dauert etwa 40 Sekunden, in denen scheinbar nichts passiert.",
+    "Finishing …":
+        "Wird abgeschlossen …",
+    "Takes about 3 minutes. Do not unplug or switch off the headset during this time.":
+        "Dauert etwa 3 Minuten. Headset so lange nicht abstecken oder ausschalten.",
+    "Only the voice prompts are replaced. The main firmware stays as it is.":
+        "Nur die Ansagen werden ersetzt. Die Haupt-Firmware bleibt, wie sie ist.",
+    "At your own risk: this is not an official Sena tool.":
+        "Auf eigene Gefahr: Das ist kein offizielles Sena-Programm.",
+
     "Type {n}": "Typ {n}",
     "Cannot read the audio file: {err}": "Audiodatei nicht lesbar: {err}",
     "This firmware contains no vp.bin (no voice prompts).":
@@ -235,8 +324,8 @@ DE: dict[str, str] = {
         "Lizenz: MIT. Verwendet Qt und PySide6 (LGPL-3.0), Python (PSF) und weitere Bestandteile "
         "unter ihren eigenen Lizenzen.",
     "Third-party licenses": "Lizenzen der Bestandteile",
-    "Beta version: not yet tested on a real headset or on every system. Please report problems.":
-        "Beta-Version: noch nicht an einem echten Headset und nicht auf jedem System getestet. "
+    "Beta version: tested with one Sena 30K V2 so far, not on every system. Please report problems.":
+        "Beta-Version: bisher mit einem Sena 30K V2 getestet, nicht auf jedem System. "
         "Probleme bitte melden.",
     "Report a problem": "Problem melden",
 }

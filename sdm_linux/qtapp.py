@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Callable, Optional
 
 from PySide6.QtCore import (QLibraryInfo, QLocale, QObject, QProcess, QSettings, QSize, Qt, QThread,
@@ -27,7 +28,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import __version__, appcore, i18n, vp
+from . import __version__, appcore, i18n, install, vp
 
 IS_BETA = "beta" in __version__ or "rc" in __version__
 
@@ -41,6 +42,7 @@ def display_path(path: str) -> str:
     return p
 from . import firmware_server as fs
 from .i18n import _, num
+from .promptedit import EditError
 
 APP_NAME = "SDM Linux"
 APP_ID = "sdm-linux"                       # .desktop-Name / Wayland-App-ID
@@ -620,6 +622,185 @@ class PromptTable(QTableWidget):
             self.fileDropped.emit(row, urls[0].toLocalFile())
 
 
+class SpaceDialog(QDialog):
+    """Auswahl: Welche Sprachen geben ihren Platz für längere eigene Ansagen ab?"""
+
+    def __init__(self, session, parent=None):
+        super().__init__(parent)
+        self.session = session
+        self.setWindowTitle(_("Space for longer sounds"))
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        base = _(PROMPT_LANG_NAMES.get(session.base_lang, session.base_lang))
+        lay.addWidget(QLabel(_("Tick the languages you do not need. Their space is used for longer sounds; "
+                               "if one of them is selected on the headset, it plays {base}.", base=base),
+                             wordWrap=True))
+        grid = QGridLayout()
+        self.boxes: dict[str, QCheckBox] = {}
+        own = session.own_sound_langs()
+        for i, code in enumerate(L for L in session.languages() if L != session.base_lang):
+            b = QCheckBox(f"{_(PROMPT_LANG_NAMES.get(code, code))} ({code})")
+            b.setChecked(code in session.give_up)
+            if code in own:
+                b.setEnabled(False)
+                b.setToolTip(_("This language has own sounds."))
+            b.toggled.connect(self.update_free)
+            self.boxes[code] = b
+            grid.addWidget(b, i // 2, i % 2)
+        lay.addLayout(grid)
+        self.free = QLabel("", objectName="h2")
+        lay.addWidget(self.free)
+        lay.addWidget(QLabel(_("One sound can be up to 16 seconds long."), objectName="muted", wordWrap=True))
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.ok = bb.button(QDialogButtonBox.StandardButton.Ok)
+        self.ok.setText(_("Apply"))
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText(_("Cancel"))
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.setMinimumWidth(460)
+        self.update_free()
+
+    def selected(self) -> list[str]:
+        return [code for code, b in self.boxes.items() if b.isChecked()]
+
+    def update_free(self, _on=False):
+        langs = self.selected()
+        self.ok.setEnabled(True)
+        if not langs:
+            self.free.setText(_("No extra space"))
+            return
+        try:
+            self.free.setText(_("{s} seconds free", s=int(self.session.free_seconds(tuple(langs)))))
+        except EditError as exc:
+            self.free.setText(str(exc))
+            self.ok.setEnabled(False)
+
+
+class InstallDialog(QDialog):
+    """Ansagen aufs Headset übertragen: Rückfrage, Fortschritt, Ergebnis."""
+
+    def __init__(self, win: "MainWindow", runner: Callable = install.run):
+        super().__init__(win)
+        self.win, self.runner = win, runner
+        self.running = self.succeeded = self.sending = False
+        self._t_write = 0.0
+        self.setWindowTitle(_("Install voice prompts"))
+        self.setMinimumWidth(500)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(12)
+        s = win.core.session
+        self.title = QLabel(_("Install these voice prompts on your 30K V2?"), objectName="h2", wordWrap=True)
+        lay.addWidget(self.title)
+        what = [_("{n} prompt(s) changed", n=len(s.replacements)) if s.replacements
+                else _("Sena's original voice prompts")]
+        if s.give_up:
+            what.append(_("{langs} give up their space", langs=", ".join(s.give_up)))
+        self.text = QLabel("• " + "\n• ".join(what + [
+            _("Takes about 3 minutes. Do not unplug or switch off the headset during this time."),
+            _("Only the voice prompts are replaced. The main firmware stays as it is."),
+            _("At your own risk: this is not an official Sena tool.")]), wordWrap=True)
+        lay.addWidget(self.text)
+        self.bar = QProgressBar()
+        self.bar.hide()
+        lay.addWidget(self.bar)
+        self.step = QLabel("", objectName="muted", wordWrap=True)
+        self.step.hide()
+        lay.addWidget(self.step)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        self.close_btn = QPushButton(_("Cancel"))
+        self.go_btn = primary(_("Install now"))
+        self.close_btn.setDefault(True)
+        self.go_btn.setAutoDefault(False)
+        self.close_btn.clicked.connect(self.reject)
+        self.go_btn.clicked.connect(self.start)
+        row.addWidget(self.close_btn)
+        row.addWidget(self.go_btn)
+        lay.addLayout(row)
+
+    def _fit(self):
+        """Höhe an den Text anpassen (sonst wird er beim Wechsel der Anzeige abgeschnitten)."""
+        lay = self.layout()
+        lay.activate()
+        w = max(self.width(), self.minimumWidth())
+        self.resize(w, max(lay.totalHeightForWidth(w), lay.totalMinimumSize().height()))
+
+    def start(self):
+        if self.running:
+            return
+        self.running, self.sending = True, False
+        self.go_btn.hide()
+        self.close_btn.setEnabled(False)
+        self.title.setText(_("Installing … do not unplug the headset"))
+        self.bar.show()
+        self.step.show()
+        self.progress(("check", 0, 0))
+        self._fit()
+        core, info = self.win.core, self.win.dev_info
+
+        def work(report):
+            with core.lock:
+                job = install.prepare(core.session, info)
+            return self.runner(job, report)
+        run_task(self, work, self.finished_ok, self.finished_error, self.progress)
+
+    def progress(self, p):
+        stage, done, total = p
+        if stage == "write":
+            if not done:
+                self._t_write = time.monotonic()
+            self.bar.setRange(0, max(1, total))
+            self.bar.setValue(done)
+            text = _("Transferring the voice prompts …")
+            if done:
+                left = (time.monotonic() - self._t_write) / done * (total - done)
+                text += " " + _("about {s} s left", s=int(left) + 1)
+            self.step.setText(text)
+            return
+        self.sending = self.sending or stage == "prepare"
+        self.bar.setRange(0, 0)                           # läuft ohne Prozentangabe
+        self.step.setText({"check": _("Checking the headset …"),
+                           "prepare": _("The headset is making room. This takes about 40 seconds; "
+                                        "nothing seems to happen."),
+                           "finish": _("Finishing …")}.get(stage, ""))
+        self._fit()
+
+    def _end(self, title: str, text: str):
+        self.running = False
+        self.title.setText(title)
+        self.text.setText(text)
+        self.step.hide()
+        self.close_btn.setText(_("Close"))
+        self.close_btn.setEnabled(True)
+        self._fit()
+
+    def finished_ok(self, _res):
+        self.succeeded = True
+        self.bar.setTextVisible(False)
+        self.bar.setRange(0, 1)
+        self.bar.setValue(1)
+        self._end(_("Done"), _("The voice prompts are installed. Switch the headset off and on again "
+                               "to hear them."))
+
+    def finished_error(self, msg: str):
+        self.bar.hide()
+        if self.sending:
+            text = _("The transfer was interrupted. Voice prompts may be missing until it is repeated. "
+                     "The main firmware was not touched. Unplug the headset, plug it in again and "
+                     "try again.")
+        else:
+            text = _("Nothing was written to the headset.")
+        self._end(_("That did not work"), text + "\n\n" + msg)
+        self.go_btn.setText(_("Try again"))
+        self.go_btn.show()
+        self._fit()
+
+    def reject(self):                                     # auch Esc und Fenster-X
+        if not self.running:
+            super().reject()
+
+
 class PromptsPage(QWidget):
     AUDIO_FILTER = "Audio (*.wav *.mp3 *.ogg *.oga *.opus *.flac *.m4a *.aac);;All files (*)"
 
@@ -666,6 +847,12 @@ class PromptsPage(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(150)
         bar.addWidget(self.search)
+        bar.addSpacing(12)
+        self.space_btn = QPushButton(_("Space for longer sounds …"))
+        self.space_btn.setToolTip(_("Languages you do not need can give up their space."))
+        bar.addWidget(self.space_btn)
+        self.space_lbl = QLabel("", objectName="muted")
+        bar.addWidget(self.space_lbl)
         bar.addStretch(1)
         lay.addLayout(bar)
         bar = QHBoxLayout()
@@ -713,7 +900,8 @@ class PromptsPage(QWidget):
                                      "(laid out like the export: GM/5.wav, …)."))
         self.reset_btn = QPushButton(_("Reset all"))
         self.save_btn = primary(_("Save new firmware …"))
-        for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn):
+        self.install_btn = QPushButton(_("Install on headset …"))
+        for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn, self.install_btn):
             foot.addWidget(w)
         lay.addLayout(foot)
         self.stack.addWidget(main)
@@ -726,6 +914,8 @@ class PromptsPage(QWidget):
         self.import_btn.clicked.connect(self.import_folder)
         self.reset_btn.clicked.connect(self.reset_all)
         self.save_btn.clicked.connect(self.save)
+        self.space_btn.clicked.connect(self.choose_space)
+        self.install_btn.clicked.connect(self.install)
         win.player.changed.connect(lambda _k: self.fill())
         self.rows_shown: list[dict] = []
 
@@ -739,7 +929,10 @@ class PromptsPage(QWidget):
         self.lang.blockSignals(True)
         self.lang.clear()
         for code in langs:
-            self.lang.addItem(f"{_(PROMPT_LANG_NAMES.get(code, code))} ({code})", code)
+            label = f"{_(PROMPT_LANG_NAMES.get(code, code))} ({code})"
+            if code in s.give_up:
+                label += " → " + s.base_lang
+            self.lang.addItem(label, code)
         want = self.lang_code if self.lang_code in langs else ("GM" if i18n.language() == "de" and "GM" in langs
                                                                else ("EN" if "EN" in langs else langs[0]))
         self.lang.setCurrentIndex(self.lang.findData(want))
@@ -760,6 +953,8 @@ class PromptsPage(QWidget):
             self.rows = s.rows(self.lang_code)
             n = len(s.replacements)
             places = sum(len(r.targets) for r in s.replacements.values())
+            free = s.free_seconds() if s.give_up else 0.0
+        self.space_lbl.setText(_("{s} seconds free", s=int(free)) if s.give_up else "")
         self.fill()
         if n:
             self.changed.setText(_("{n} prompt(s) changed", n=n)
@@ -767,8 +962,12 @@ class PromptsPage(QWidget):
                                  + " · " + _("the original file stays unchanged"))
         else:
             self.changed.setText(_("Nothing changed yet"))
-        self.save_btn.setEnabled(bool(n))
-        self.reset_btn.setEnabled(bool(n))
+        self.save_btn.setEnabled(bool(n or s.give_up))
+        self.reset_btn.setEnabled(bool(n or s.give_up))
+        can = install.available(s)
+        self.install_btn.setText(("" if can else "🔒 ") + _("Install on headset …"))
+        self.install_btn.setEnabled(can)
+        self.install_btn.setToolTip("" if can else _("Not available for this firmware or in this version."))
 
     def fill(self):
         f = self.search.text().strip()
@@ -808,6 +1007,7 @@ class PromptsPage(QWidget):
                 t.setItem(i, 3, QTableWidgetItem(""))
             b = QPushButton(_("Replace …") if not rep else _("Other sound …"))
             b.clicked.connect(lambda _c=False, n=r["num"]: self.choose(n))
+            b.setEnabled(r["lang"] not in self.win.core.session.give_up)
             t.setCellWidget(i, 4, b)
 
     def _play_button(self, key, number, which) -> QToolButton:
@@ -868,8 +1068,27 @@ class PromptsPage(QWidget):
     def reset_all(self):
         with self.win.core.lock:
             self.win.core.session.clear()
+            self.win.core.session.set_give_up(())
         self.win.player.stop()
-        self.reload()
+        self.refresh()
+
+    def choose_space(self):
+        dlg = SpaceDialog(self.win.core.session, self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.set_space(dlg.selected())
+
+    def set_space(self, langs):
+        try:
+            with self.win.core.lock:
+                self.win.core.session.set_give_up(langs)
+        except EditError as exc:
+            self.win.error(_("The space could not be changed."), str(exc))
+        self.refresh()
+
+    def install(self):
+        if install.available(self.win.core.session):
+            self.win.player.stop()
+            self.win.run_install(InstallDialog(self.win))
 
     def export(self):
         d = QFileDialog.getExistingDirectory(self, _("Export voice prompts to …"), os.path.expanduser("~"))
@@ -979,7 +1198,7 @@ class AboutPage(QWidget):
                         "Use at your own risk."), wordWrap=True, objectName="muted")
         c.addWidget(disc)
         if IS_BETA:
-            beta = _("Beta version: not yet tested on a real headset or on every system. "
+            beta = _("Beta version: tested with one Sena 30K V2 so far, not on every system. "
                      "Please report problems.")
             if REPO_URL:
                 beta += f' <a href="{REPO_URL}/issues">' + _("Report a problem") + "</a>"
@@ -1067,6 +1286,7 @@ class MainWindow(QMainWindow):
         self.settings = settings
         self.dev_info: Optional[dict] = None
         self._last_scan = None
+        self.installing: Optional[InstallDialog] = None
         self.player = Player(self)
         self.setWindowTitle(f"{APP_NAME} (Beta)" if IS_BETA else APP_NAME)
         self.setWindowIcon(QIcon(ICON_PATH))
@@ -1127,7 +1347,18 @@ class MainWindow(QMainWindow):
         for p in (self.start, self.firmware, self.prompts, self.about):
             p.refresh()
 
+    def run_install(self, dlg: InstallDialog):
+        """Zeigt den Dialog; solange er offen ist, fragt niemand sonst das Headset ab."""
+        self.installing = dlg
+        try:
+            dlg.exec()
+        finally:
+            self.installing = None
+
     def closeEvent(self, e):
+        if self.installing is not None and self.installing.running:
+            e.ignore()                                    # nicht mitten in der Übertragung beenden
+            return
         self.settings.setValue("geometry", self.saveGeometry())
         self.player.cleanup()
         super().closeEvent(e)
@@ -1221,6 +1452,8 @@ class MainWindow(QMainWindow):
                  lambda m: self.start.refresh())
 
     def _hotplug(self):
+        if self.installing is not None:
+            return
         scan = appcore.quick_scan()
         if scan != self._last_scan:
             self._last_scan = scan

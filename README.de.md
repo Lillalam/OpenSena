@@ -13,14 +13,14 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
 ![SDM Linux – Sprachansagen](docs/screenshots/prompts-de.png)
 
 > [!WARNING]
-> **Beta.** Diese erste Version ist noch nicht an einem echten Headset getestet, die Windows- und
-> Mac-Version auch noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
+> **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.2) getestet, die Windows- und
+> Mac-Version noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
 
 > [!IMPORTANT]
 > SDM Linux ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
-> **Das Aufspielen auf das Headset ist in dieser Version gesperrt**, weil der Ablauf noch nicht an
-> einem echten Headset getestet ist. Die App erzeugt die angepasste Firmware-*Datei*; sie schreibt
-> nie auf dein Headset.
+> **Das Aufspielen auf das Headset ist in dieser Version gesperrt.** Die App erzeugt die angepasste
+> Firmware-*Datei*; sie schreibt nicht auf dein Headset. Eigene Ansagen zu übertragen hat in
+> Entwicklungstests an einem echten 30K V2 geklappt; die Haupt-Firmware wurde damit noch nie geschrieben.
 
 ## Eigene Ansagen in drei Schritten
 
@@ -33,6 +33,11 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
    Ansage in jeder Sprache auf einmal.
 3. **Speichern** – **Neue Firmware speichern …** schreibt eine neue `.img`-Datei, alle Prüfsummen
    werden neu berechnet. Das Original bleibt unverändert.
+
+**Längere Sounds** *(neuer als 0.1.0-beta.1)*: Normalerweise darf ein neuer Sound nur so lang sein wie
+das Original. Mit *Platz für längere Sounds …* wählst du Sprachen, die du nicht brauchst, z. B.
+Chinesisch und Spanisch – das macht über 200 Sekunden frei. Ist eine dieser Sprachen am Headset
+eingestellt, spielt es stattdessen Englisch. Ein einzelner Sound kann bis zu 16 Sekunden lang sein.
 
 **Viele Ansagen auf einmal:** *Als WAV exportieren …* speichert alle Ansagen einer Sprache als
 `GM/0.wav`, `GM/1.wav`, … – in Audacity oder einem anderen Audioprogramm bearbeiten oder ersetzen,
@@ -49,7 +54,7 @@ Deutsch und Englisch, hell und dunkel.
 
 | Headset | Eigene Ansagen | Neueste Firmware von Sena | Aufspielen aufs Headset |
 |---|---|---|---|
-| Sena 30K V2 (Firmware 4.5.x) | ✅ | ✅ | 🔒 noch nicht (ungetestet) |
+| Sena 30K V2 (Firmware 4.5.x) | ✅ am Headset getestet | ✅ | 🔒 noch nicht |
 | Sena 30K (Firmware 3.x) | ✅ | ✅ | 🔒 noch nicht (ungetestet) |
 
 ## Herunterladen

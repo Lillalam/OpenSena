@@ -16,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from sdm_linux import appcore, i18n, vp  # noqa: E402
+from sdm_linux import appcore, dfu, hid30k, i18n, install, vp  # noqa: E402
 from sdm_linux.promptedit import PromptSession  # noqa: E402
 from test_webgui import make_firmware, tone, wav_file_bytes  # noqa: E402
 
@@ -656,6 +656,165 @@ class TestQtGerman(QtCase):
         self.win.prompts.replace(0, self.audio(2.0))
         wait_tasks(self.win.prompts)
         self.assertIn("Platz ist nur für", self.errors[0][1])
+
+
+class FakeHeadset:
+    """Antwortet wie ein 30K V2; `fail_at` = Kommando, das einen Fehler meldet."""
+
+    def __init__(self, fail_at=None):
+        self.ops, self.data, self.fail_at, self.closed = [], bytearray(), fail_at, False
+
+    def write(self, data):
+        self.ops.append(data[1])
+        if data[1] == hid30k.OP_DATA:
+            self.data += data[4:4 + int.from_bytes(data[2:4], "big")]
+        return len(data)
+
+    def read(self, size=hid30k.IN_LEN, timeout=None):
+        buf = bytearray(size)
+        if self.ops[-1] == self.fail_at:
+            buf[hid30k.IN_STATUS] = 5
+        elif self.ops[-1] == hid30k.OP_VERSION:
+            buf[3:8] = bytes((4, 5, 2, 1, 0))
+        return bytes(buf)
+
+    def close(self):
+        self.closed = True
+
+
+HEADSET = {"devices": [{"pid": 0x3211, "vid": 0x092B, "hidraw": ["/dev/null"], "access": True}]}
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+class TestInstall(unittest.TestCase):
+    """Aufspielen ohne Oberfläche und ohne echtes Gerät."""
+
+    def setUp(self):
+        self.s = PromptSession(make_firmware()[0])
+        for p in (mock.patch.object(dfu, "PROMPTS_FLASH_ENABLED", True),
+                  mock.patch.object(install.shutil, "which", return_value=None),
+                  mock.patch.object(install, "_open", side_effect=AssertionError("echtes Gerät"))):
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.object(appcore, "read_installed_version", return_value=(4, 5, 2, 1, 0))
+        self.version = p.start()
+        self.addCleanup(p.stop)
+
+    def test_locked_by_default(self):
+        job = install.prepare(self.s, HEADSET)
+        with mock.patch.object(dfu, "PROMPTS_FLASH_ENABLED", False):
+            self.assertFalse(install.available(self.s))
+            with self.assertRaises(install.InstallError):
+                install.prepare(self.s, HEADSET)
+            with self.assertRaises(install.InstallError):
+                install.run(job, opener=lambda n: self.fail("darf nichts öffnen"))
+
+    def test_writes_only_prompts(self):
+        self.s.prepare_samples("GM", 0, tone(900, 0.3), source_name="a.wav")
+        dev, seen = FakeHeadset(), []
+        install.run(install.prepare(self.s, HEADSET), seen.append, opener=lambda n: dev)
+        want = hid30k.parse_container(self.s.build()).section("vp.bin").data
+        self.assertEqual(bytes(dev.data), want)
+        self.assertEqual(sorted(set(dev.ops)), [1, 5, 6, 7])                  # nie 0x08 (Neustart)
+        self.assertEqual([x for i, x in enumerate([s[0] for s in seen]) if i == 0 or x != seen[i - 1][0]],
+                         ["check", "prepare", "write", "finish"])
+        self.assertEqual(seen[-1][1], seen[-1][2])
+        self.assertTrue(dev.closed)
+
+    def test_refused_before_anything_is_sent(self):
+        no_access = {"devices": [dict(HEADSET["devices"][0], access=False)]}
+        for info in (None, {"devices": []}, {"devices": HEADSET["devices"] * 2}, no_access):
+            with self.assertRaises(install.InstallError):
+                install.prepare(self.s, info)
+        for v in (None, (3, 5, 0, 0, 0)):
+            self.version.return_value = v
+            with self.assertRaises(install.InstallError):
+                install.prepare(self.s, HEADSET)
+
+    def test_version_checked_again_on_the_wire(self):
+        job, dev = install.prepare(self.s, HEADSET), FakeHeadset()
+        job.version = (4, 6, 0)
+        with self.assertRaises(hid30k.Hid30kError):
+            install.run(job, opener=lambda n: dev)
+        self.assertEqual(dev.ops, [1])                                        # nur die Versionsabfrage
+
+
+@unittest.skipUnless(HAVE_QT and sys.platform.startswith("linux"), "nur Linux mit PySide6")
+class TestInstallAndSpaceUi(QtCase):
+    def dialog(self, dev):
+        self.read_version.return_value = (4, 5, 2, 1, 0)
+        self.win.dev_info = HEADSET
+        for p in (mock.patch.object(dfu, "PROMPTS_FLASH_ENABLED", True),
+                  mock.patch.object(install.shutil, "which", return_value=None)):
+            p.start()
+            self.addCleanup(p.stop)
+        d = qtapp.InstallDialog(self.win, runner=lambda job, rep: install.run(job, rep, opener=lambda n: dev))
+        return d
+
+    def test_button_locked_in_release(self):
+        self.assertFalse(dfu.PROMPTS_FLASH_ENABLED)
+        self.assertFalse(self.win.prompts.install_btn.isEnabled())
+        with mock.patch.object(qtapp, "InstallDialog", side_effect=AssertionError):
+            self.win.prompts.install()
+
+    def test_install_success(self):
+        dev = FakeHeadset()
+        d = self.dialog(dev)
+        self.assertEqual(dev.ops, [])                                         # erst nach dem Klick
+        d.start()
+        self.win.installing = d
+        d.reject()
+        self.assertTrue(d.running)
+        self.assertFalse(self.win.close())                                    # nicht mittendrin beenden
+        wait_tasks(d)
+        self.win.installing = None
+        self.assertTrue(d.succeeded)
+        self.assertFalse(d.running)
+        self.assertEqual(d.bar.value(), d.bar.maximum())
+        self.assertTrue(d.close_btn.isEnabled())
+
+    def test_install_error_tells_what_happened(self):
+        d = self.dialog(FakeHeadset(fail_at=hid30k.OP_DATA))
+        d.start()
+        wait_tasks(d)
+        self.assertFalse(d.succeeded)
+        self.assertIn("may be missing", d.text.text())
+        self.assertFalse(d.go_btn.isHidden())
+        d = self.dialog(FakeHeadset(fail_at=hid30k.OP_VERSION))
+        d.start()
+        wait_tasks(d)
+        self.assertIn("Nothing was written", d.text.text())
+
+    def test_progress_texts(self):
+        d = self.dialog(FakeHeadset())
+        d.progress(("prepare", 0, 100))
+        self.assertEqual((d.bar.minimum(), d.bar.maximum()), (0, 0))          # ohne Prozentangabe
+        self.assertIn("40", d.step.text())
+        d.progress(("write", 0, 100))
+        d.progress(("write", 40, 100))
+        self.assertEqual((d.bar.value(), d.bar.maximum()), (40, 100))
+
+    def test_choose_languages(self):
+        files = {f"/{L}_TARGET/{n}.prm": vp.encode_prompt(tone(300 + 40 * i + 15 * n, 0.5), paths=1)
+                 for i, L in enumerate(("EN", "GM", "CN", "SP")) for n in range(5)}
+        self.core.session = s = PromptSession(vp.build_vp(files))
+        self.win.refresh_all()
+        p = self.win.prompts
+        dlg = qtapp.SpaceDialog(s, p)
+        self.assertEqual(sorted(dlg.boxes), ["CN", "GM", "SP"])               # Englisch ist der Ersatz
+        self.assertIn("No extra", dlg.free.text())
+        dlg.boxes["CN"].setChecked(True)
+        self.assertIn("2 seconds", dlg.free.text())
+        dlg.boxes["SP"].setChecked(True)
+        self.assertRegex(dlg.free.text(), "[45] seconds")
+        p.set_space(dlg.selected())
+        self.assertEqual(s.give_up, ("CN", "SP"))
+        self.assertIn("seconds free", p.space_lbl.text())
+        self.assertTrue(p.save_btn.isEnabled())
+        p.lang.setCurrentIndex(p.lang.findData("CN"))
+        self.assertFalse(p.table.cellWidget(0, 4).isEnabled())                # spielt Englisch
+        p.reset_all()
+        self.assertEqual((s.give_up, p.space_lbl.text()), ((), ""))
 
 
 if __name__ == "__main__":

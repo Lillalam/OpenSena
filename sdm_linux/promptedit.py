@@ -79,6 +79,10 @@ class PromptSession:
                 raise EditError(_("This firmware contains no vp.bin (no voice prompts).")) from None
         self.img = vp.VpImage(self.vpdata)          # nur lesen
         self.replacements: dict[tuple[str, int], Replacement] = {}
+        #: Sprachen, die ihren Platz für längere Ansagen abgeben (spielen dann `base_lang`)
+        self.give_up: tuple[str, ...] = ()
+        langs = self.img.languages()
+        self.base_lang = "EN" if "EN" in langs else (langs[0] if langs else "")
 
     @classmethod
     def open(cls, path: str) -> "PromptSession":
@@ -152,6 +156,58 @@ class PromptSession:
             })
         return out
 
+    # --- Platz -----------------------------------------------------------------
+    def _new_data(self) -> dict[str, bytes]:
+        """vp-Pfad → neue Daten (spätere Ersetzungen gewinnen, abgegebene Sprachen fallen weg)."""
+        gone = {f"/{L}_TARGET/" for L in self.give_up}
+        return {t: rep.data for rep in self.replacements.values() for t in rep.targets
+                if not any(t.startswith(g) for g in gone)}
+
+    def free_seconds(self, give_up: Optional[tuple[str, ...]] = None) -> float:
+        """Freier Platz, wenn die genannten Sprachen (sonst: die gewählten) ihren abgeben."""
+        langs = self.give_up if give_up is None else tuple(give_up)
+        gone = tuple(f"/{L}_TARGET/" for L in langs)
+        new = {t: d for t, d in self._new_data().items() if not t.startswith(gone)} if gone else self._new_data()
+        try:
+            res = self.img.rearrange(new, give_up=langs, base=self.base_lang, dry_run=True)
+        except vp.VpError as exc:
+            raise EditError(str(exc)) from exc
+        return res["free"] * 2 / vp.RATE
+
+    def own_sound_langs(self) -> set[str]:
+        """Sprachen, für die ausdrücklich ein eigener Sound gewählt wurde."""
+        return {rep.lang for rep in self.replacements.values()}
+
+    def set_give_up(self, langs) -> float:
+        """Legt fest, welche Sprachen Platz abgeben; gibt die freien Sekunden zurück."""
+        langs = tuple(dict.fromkeys(self._check_lang(L) for L in langs))
+        if self.base_lang in langs:
+            raise EditError(_("{lang} cannot give up its space: the other languages play its prompts.",
+                              lang=self.base_lang))
+        own = sorted(set(langs) & self.own_sound_langs())
+        if own:
+            raise EditError(_("There are own sounds for {lang}. Reset them first.", lang=", ".join(own)))
+        if langs:
+            free = self.free_seconds(langs)
+        else:                                             # zurück zu „jede Ansage an ihrem Platz“
+            for rep in self.replacements.values():
+                if len(rep.data) > min(self.img.capacity(t) for t in rep.targets):
+                    raise EditError(_("Prompt {lang}/{num} is longer than the original and needs the "
+                                      "extra space. Reset it first.", lang=rep.lang, num=rep.num))
+            free = 0.0
+        self.give_up = langs
+        return free
+
+    def _capacity(self, targets: list[str]) -> int:
+        """Bytes, die eine neue Ansage an diesen Stellen höchstens haben darf."""
+        if not self.give_up:
+            return min(self.img.capacity(t) for t in targets)
+        new = {t: d for t, d in self._new_data().items() if t not in targets}
+        # so tun, als wären die Ziele schon winzig: der Rest steht der neuen Ansage zu
+        new.update({t: b"\0\0" for t in targets})
+        free = self.img.rearrange(new, give_up=self.give_up, base=self.base_lang, dry_run=True)["free"]
+        return min(vp.MAX_PROMPT, free // vp.ALIGN * vp.ALIGN)
+
     # --- Audio -----------------------------------------------------------------
     def original_samples(self, lang: str, num: int) -> list[int]:
         return vp.decode_prompt(self.img.read(self._path(lang, num)))
@@ -165,6 +221,13 @@ class PromptSession:
     # --- Ändern ----------------------------------------------------------------
     def targets_for(self, lang: str, num: int, *, all_languages: bool = False) -> list[str]:
         base = self._path(lang, num)
+        if self.give_up:                                 # jede Ansage bekommt ihren eigenen Platz
+            if lang.upper() in self.give_up:
+                raise EditError(_("{lang} gives up its space and plays {base}.",
+                                  lang=lang.upper(), base=self.base_lang))
+            langs = [L for L in self.img.languages() if L not in self.give_up] if all_languages \
+                else [lang.upper()]
+            return [self.img.prompt_path(L, num) for L in langs if num in self.img.prompt_ids(L)]
         langs = self.img.languages() if all_languages else [lang.upper()]
         paths: list[str] = []
         for L in langs:
@@ -187,7 +250,7 @@ class PromptSession:
             samples = vp.apply_gain(samples, gain_db)
         else:
             samples = vp.match_level(samples, self.original_samples(lang, num), gain_db=gain_db)
-        cap = min(self.img.capacity(t) for t in targets)
+        cap = self._capacity(targets)
         trimmed = False
         if trim and len(samples) > cap * 2:
             samples = vp.fit_to(samples, cap)
@@ -200,8 +263,15 @@ class PromptSession:
                 new=f"{len(data) * 2 / vp.RATE:.2f}", cap=f"{cap * 2 / vp.RATE:.2f}"))
         rep = Replacement(lang.upper(), num, source_name, targets, data,
                           len(data) * 2 / vp.RATE, trimmed, gain_db)
+        before = dict(self.replacements)
         self.replacements.pop((rep.lang, num), None)    # neu ans Ende
         self.replacements[(rep.lang, num)] = rep
+        if self.give_up:
+            try:
+                self.free_seconds()                     # passt alles zusammen wirklich hinein?
+            except EditError:
+                self.replacements = before
+                raise
         return rep
 
     def prepare_file(self, lang: str, num: int, audio_path: str, *, source_name: Optional[str] = None,
@@ -312,8 +382,14 @@ class PromptSession:
     # --- Bauen -----------------------------------------------------------------
     def build(self) -> bytes:
         img = vp.VpImage(self.vpdata)
-        for rep in self.replacements.values():
-            img.replace_all(rep.targets, rep.data)
+        if self.give_up:
+            try:
+                img.rearrange(self._new_data(), give_up=self.give_up, base=self.base_lang)
+            except vp.VpError as exc:
+                raise EditError(str(exc)) from exc
+        else:
+            for rep in self.replacements.values():
+                img.replace_all(rep.targets, rep.data)
         new_vp = img.to_bytes()                         # prüft Struktur + XOR
         if self.container is None:
             return new_vp

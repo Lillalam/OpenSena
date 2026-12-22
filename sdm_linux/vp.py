@@ -286,13 +286,14 @@ class VpImage:
         return results
 
     def rearrange(self, new: dict[str, bytes], *, give_up: tuple[str, ...] = (),
-                  base: str = "EN") -> dict:
+                  base: str = "EN", dry_run: bool = False) -> dict:
         """Ansagen neu anordnen, damit einzelne länger werden können. Die Dateigröße bleibt gleich.
 
         `give_up`: Sprachen, die ihren Platz abgeben. Ihre Einträge bleiben bestehen und zeigen auf
         die Ansage gleicher Nummer der Sprache `base` (geteilte Daten gibt es auch im Original).
         Alles außer Ansagen (Spracherkennung `/NowSpeakASR`) behält Ort und Inhalt.
         Gibt Belegung und freien Rest in Byte zurück; passt es nicht, bleibt das Bild unverändert.
+        Mit `dry_run` wird nur gerechnet.
         """
         langs = set(self.languages())
         if base in give_up or base not in langs or not set(give_up) <= langs:
@@ -337,6 +338,9 @@ class VpImage:
                               "Kürzen oder weitere Sprachen freigeben")
             place.append((gap[0], data))
             gap[0] += need
+        res = {"total": total, "free": sum(b - a for a, b in gaps)}
+        if dry_run:
+            return res
         for a, b in gaps:
             self.buf[a:b] = bytes(b - a)
         for start, data in place:
@@ -344,7 +348,7 @@ class VpImage:
             for e in blobs[data]:
                 self._set_entry(e, start // 2, len(data))
         self._fix_xor()
-        return {"total": total, "free": sum(b - a for a, b in gaps)}
+        return res
 
     def _append(self, e: VpEntry, data: bytes) -> None:
         start = self.data_end                         # schon 4-Byte-ausgerichtet
