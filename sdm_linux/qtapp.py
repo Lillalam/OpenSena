@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import __version__, appcore, i18n, install, vp
+from . import __version__, appcore, i18n, install, prompt_texts, vp
 
 IS_BETA = "beta" in __version__ or "rc" in __version__
 
@@ -843,9 +843,9 @@ class PromptsPage(QWidget):
         self.lang = QComboBox()
         self.lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         bar.addWidget(self.lang)
-        self.search = QLineEdit(placeholderText=_("Search number"))
+        self.search = QLineEdit(placeholderText=_("Search text or number"))
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(150)
+        self.search.setFixedWidth(190)
         bar.addWidget(self.search)
         bar.addSpacing(12)
         self.space_btn = QPushButton(_("Space for longer sounds …"))
@@ -879,7 +879,7 @@ class PromptsPage(QWidget):
         lay.addWidget(QLabel(hint, objectName="muted", wordWrap=True))
 
         self.table = PromptTable()
-        self.table.setHorizontalHeaderLabels(["", _("No."), _("Length"), _("New sound"), ""])
+        self.table.setHorizontalHeaderLabels(["", _("Prompt"), _("Length"), _("New sound"), ""])
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
@@ -970,14 +970,18 @@ class PromptsPage(QWidget):
         self.install_btn.setToolTip("" if can else _("Not available for this firmware or in this version."))
 
     def fill(self):
-        f = self.search.text().strip()
-        self.rows_shown = [r for r in self.rows if not f or f in str(r["num"])]
+        f = self.search.text().strip().casefold()
+        ui = i18n.language()
+        texts = {r["num"]: prompt_texts.text(r["num"], r["lang"], ui) for r in self.rows}
+        self.rows_shown = [r for r in self.rows if not f or f in str(r["num"])
+                           or f in texts[r["num"]].casefold()]
         t = self.table
         t.setRowCount(len(self.rows_shown))
         for i, r in enumerate(self.rows_shown):
             key = (r["lang"], r["num"], "orig")
             t.setCellWidget(i, 0, self._play_button(key, r["num"], "orig"))
-            t.setItem(i, 1, QTableWidgetItem(_("Prompt {n}", n=r["num"])))
+            said = texts[r["num"]]
+            t.setItem(i, 1, QTableWidgetItem(f"{r['num']} · {said}" if said else _("Prompt {n}", n=r["num"])))
             length = f"{num(r['seconds'])} s"
             item = QTableWidgetItem(length)
             if r["shared_with"]:

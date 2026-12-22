@@ -219,7 +219,7 @@ DE: dict[str, str] = {
     "Download the latest firmware first or open an .img file.":
         "Lade zuerst die neueste Firmware herunter oder öffne eine .img-Datei.",
     "Go to firmware": "Zur Firmware",
-    "Search number": "Nummer suchen",
+    "Search text or number": "Text oder Nummer suchen",
     "Shorten sounds that are too long": "Zu lange Sounds kürzen",
     "A sound longer than the original is faded out at the end.":
         "Ein Sound, der länger als das Original ist, wird am Ende ausgeblendet.",
@@ -230,7 +230,7 @@ DE: dict[str, str] = {
         "Tipp: Eine Audiodatei (WAV, MP3, OGG, FLAC …) auf eine Zeile ziehen. Sie wird ins "
         "Format des Headsets umgewandelt und an die Lautstärke des Originals angepasst.",
     "Without ffmpeg only WAV files can be used.": "Ohne ffmpeg gehen nur WAV-Dateien.",
-    "No.": "Nr.",
+    "Prompt": "Ansage",
     "Length": "Länge",
     "New sound": "Neuer Sound",
     "Prompt {n}": "Ansage {n}",

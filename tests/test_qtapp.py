@@ -475,6 +475,12 @@ class TestQtWindow(QtCase):
         self.assertEqual([r["num"] for r in p.rows_shown], [1])
         p.search.setText("")
         self.assertEqual(p.table.rowCount(), 2)
+        self.assertEqual(p.table.item(1, 1).text(), "1 · Verbunden")         # deutsche Ansage im Wortlaut
+        p.search.setText("abge")
+        self.assertEqual([r["num"] for r in p.rows_shown], [0])
+        p.lang.setCurrentIndex(p.lang.findData("EN"))
+        p.search.setText("CONNECTED")
+        self.assertEqual([r["num"] for r in p.rows_shown], [1])
 
     def test_export_wav(self):
         d = os.path.join(self.tmp, "export")
@@ -650,12 +656,22 @@ class TestQtGerman(QtCase):
 
     def test_german_texts(self):
         self.assertEqual(self.win.nav.item(2).text(), "Sprachansagen")
-        self.assertEqual(self.win.prompts.table.item(0, 1).text(), "Ansage 0")
+        self.assertEqual(self.win.prompts.table.item(0, 1).text(), "0 · Abgebrochen")
         self.assertIn(",", self.win.prompts.table.item(0, 2).text())
         self.win.prompts.trim.setChecked(False)
         self.win.prompts.replace(0, self.audio(2.0))
         wait_tasks(self.win.prompts)
         self.assertIn("Platz ist nur für", self.errors[0][1])
+
+
+class TestPromptTexts(unittest.TestCase):
+    def test_language_of_text(self):
+        from sdm_linux import prompt_texts as t
+        self.assertEqual(t.text(161, "GM", "en"), "Kanal")
+        self.assertEqual(t.text(161, "EN", "de"), "Channel")
+        self.assertEqual((t.text(161, "FR", "de"), t.text(161, "FR", "en")), ("Kanal", "Channel"))
+        self.assertEqual(t.text(9999, "EN"), "")
+        self.assertTrue(all(en.strip() and de.strip() for en, de in t.TEXTS.values()))
 
 
 class FakeHeadset:

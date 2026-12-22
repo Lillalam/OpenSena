@@ -26,7 +26,8 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
 1. **Get the firmware** – the app downloads the latest firmware for your headset directly from
    Sena's update server and checks it (size and MD5 checksum).
-2. **Replace prompts** – listen to each prompt with ▶ (94 per language on the 30K V2), then drag your own
+2. **Replace prompts** – see what each prompt says, search for it (e.g. "channel") and listen
+   to it with ▶ (94 per language on the 30K V2), then drag your own
    audio file onto it or click **Replace …**. WAV, MP3, OGG, FLAC and more are converted
    automatically to the headset's format (8 kHz IMA-ADPCM), matched to the original volume and –
    if too long – shortened with a fade-out. *In all languages* replaces the prompt in every

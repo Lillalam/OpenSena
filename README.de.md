@@ -26,7 +26,8 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
 
 1. **Firmware holen** – die App lädt die neueste Firmware für dein Headset direkt vom
    Update-Server von Sena und prüft sie (Größe und MD5-Prüfsumme).
-2. **Ansagen ersetzen** – jede Ansage mit ▶ anhören (beim 30K V2: 94 pro Sprache), dann eine eigene
+2. **Ansagen ersetzen** – bei jeder Ansage steht, was sie sagt; danach suchen (z. B. „Kanal“), mit ▶
+   anhören (beim 30K V2: 94 pro Sprache), dann eine eigene
    Audiodatei auf die Zeile ziehen oder **Ersetzen …** klicken. WAV, MP3, OGG, FLAC und mehr werden
    automatisch ins Format des Headsets umgewandelt (8 kHz IMA-ADPCM), an die Lautstärke des
    Originals angepasst und – wenn zu lang – mit Ausblenden gekürzt. *In allen Sprachen* ersetzt die

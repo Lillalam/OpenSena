@@ -457,7 +457,7 @@ def _cli_prompts(args) -> int:
     import json
     import os
     from . import hid30k
-    from . import vp as _vp
+    from . import prompt_texts, vp as _vp
 
     if args.prompts_cmd == "import":
         return _cli_import(args)
@@ -489,6 +489,7 @@ def _cli_prompts(args) -> int:
                 p = img.prompt_path(L, n)
                 e = img.entry(p)
                 rows.append({"lang": L, "id": n, "path": p, "bytes": e.size,
+                             "text": prompt_texts.text(n, L, "de"),
                              "seconds": round(e.size * 2 / _vp.RATE, 3),
                              "capacity_seconds": round(img.capacity(p) * 2 / _vp.RATE, 3),
                              "shared_with": img.sharers(p)})
@@ -501,11 +502,12 @@ def _cli_prompts(args) -> int:
             total = sum(r["seconds"] for r in mine)
             print(f"\n{L} – {_vp.LANGUAGES.get(L, '?')}: {len(mine)} Ansagen, {total:.1f} s")
             if lang:
-                print("    ID   Dauer   max. an Ort   geteilt mit")
+                print("    ID   Dauer   max. an Ort   Text   [geteilt mit]")
                 for r in mine:
                     sh = ", ".join(x.split("/")[1][:-7] + "/" + x.rsplit("/", 1)[1][:-4]
                                    for x in r["shared_with"])
-                    print(f"  {r['id']:4}  {r['seconds']:5.2f} s   {r['capacity_seconds']:5.2f} s     {sh}")
+                    print(f"  {r['id']:4}  {r['seconds']:5.2f} s   {r['capacity_seconds']:5.2f} s     {r['text']}"
+                          + (f"   [{sh}]" if sh else ""))
         if not lang:
             print("\nDetails je Sprache: --lang EN (Deutsch: --lang GM)")
         return 0
