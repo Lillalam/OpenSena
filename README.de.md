@@ -39,6 +39,9 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
    sichtbaren Fortschritt. Danach das Headset aus- und wieder einschalten. Es werden immer alle Ansagen
    ersetzt: Für weitere Sounds die in Schritt 3 gespeicherte Datei öffnen und dort weitermachen.
 
+**Ein Sound für mehrere Ansagen:** Unter *Mehrere ersetzen …* hakst du Ansagen an und wählst einen
+Sound dafür, z. B. für die zwei Ansagen, die der Mesh-Knopf nacheinander abspielt.
+
 **Längere Sounds:** Normalerweise darf ein neuer Sound nur so lang sein wie
 das Original. Mit *Platz für längere Sounds …* wählst du Sprachen, die du nicht brauchst, z. B.
 Chinesisch und Spanisch – das macht über 200 Sekunden frei. Ist eine dieser Sprachen am Headset

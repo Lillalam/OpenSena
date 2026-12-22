@@ -120,6 +120,40 @@ DE: dict[str, str] = {
         "Diese Sounds vom letzten Aufspielen sind nicht in dieser Datei und wären weg: {list}. "
         "Zum Behalten auf der Seite „Firmware“ die Datei „{file}“ öffnen und dort weitermachen.",
 
+    # Mehrere Ansagen durch einen Sound ersetzen
+    "Tick at least two prompts.": "Mindestens zwei Ansagen anhaken.",
+    "silent": "still",
+    "silent · sound at {n}": "still · Sound bei {n}",
+    "Restore originals ({list})": "Originale wiederherstellen ({list})",
+    "Replace several …": "Mehrere ersetzen …",
+    "One sound for several prompts, e.g. for the mesh button.":
+        "Ein Sound für mehrere Ansagen, z. B. für den Mesh-Knopf.",
+    "Replace several prompts": "Mehrere Ansagen ersetzen",
+    "Step 1 of 2: Which prompts?": "Schritt 1 von 2: Welche Ansagen?",
+    "Tick all prompts that one sound should replace.": "Hake alle Ansagen an, die ein Sound ersetzen soll.",
+    "Select mesh button": "Mesh-Knopf auswählen",
+    "Ticks the two prompts the headset plays one after the other when you press the mesh button.":
+        "Hakt die zwei Ansagen an, die beim Drücken des Mesh-Knopfs direkt nacheinander kommen.",
+    "{n} ticked": "{n} angehakt",
+    "Step 2 of 2: Which sound?": "Schritt 2 von 2: Welcher Sound?",
+    "Choose sound …": "Sound wählen …",
+    "Choose a sound": "Sound wählen",
+    "No sound chosen yet": "Noch kein Sound gewählt",
+    "Play it once for all of them": "Einmal für alle zusammen abspielen",
+    "For prompts the headset plays directly one after the other. The sound comes at the first one, the "
+    "others become silent.":
+        "Für Ansagen, die direkt nacheinander kommen. Der Sound kommt bei der ersten, die anderen werden still.",
+    "Comes first:": "Kommt zuerst:",
+    "Play it at each of them": "Bei jeder einzeln abspielen",
+    "For prompts that come at different times.": "Für Ansagen, die zu verschiedenen Zeiten kommen.",
+    "Your sound is {a} s long, but there is only room for {b} s.":
+        "Dein Sound ist {a} s lang, Platz ist aber nur für {b} s.",
+    "The rest will be cut off.": "Der Rest wird abgeschnitten.",
+    "Back": "Zurück",
+    "Next": "Weiter",
+    "Replace": "Ersetzen",
+    "{n} prompts replaced by {file}": "{n} Ansagen durch {file} ersetzt",
+
     "Type {n}": "Typ {n}",
     "Cannot read the audio file: {err}": "Audiodatei nicht lesbar: {err}",
     "This firmware contains no vp.bin (no voice prompts).":

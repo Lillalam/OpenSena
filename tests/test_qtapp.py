@@ -22,8 +22,8 @@ from test_webgui import make_firmware, tone, wav_file_bytes  # noqa: E402
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
-    from PySide6.QtCore import QEventLoop, QSettings, QTimer
-    from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox, QPlainTextEdit
+    from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
+    from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLabel, QMessageBox, QPlainTextEdit
     from sdm_linux import qtapp
     HAVE_QT = True
 except ImportError:                                   # pragma: no cover
@@ -925,6 +925,45 @@ class TestInstallAndSpaceUi(QtCase):
         self.assertFalse(p.table.cellWidget(0, 4).isEnabled())                # spielt Englisch
         p.reset_all()
         self.assertEqual((s.give_up, p.space_lbl.text()), ((), ""))
+
+    def test_replace_several_in_two_steps(self):
+        files = {f"/{L}_TARGET/{n}.prm": vp.encode_prompt(tone(300 + 40 * i + n, 0.5), paths=1)
+                 for i, L in enumerate(("EN", "GM", "CN", "SP")) for n in (5, 7, 78, 79)}
+        self.core.session = s = PromptSession(vp.build_vp(files))
+        self.win.refresh_all()
+        p = self.win.prompts
+        p.lang.setCurrentIndex(p.lang.findData("GM"))
+        wav = os.path.join(self.tmp, "motor.wav")
+        pathlib.Path(wav).write_bytes(appcore.wav_bytes(tone(900, 2.0)))
+        dlg = qtapp.GroupDialog(p)
+        self.assertFalse(dlg.next.isEnabled())
+        dlg.items[5].setCheckState(Qt.CheckState.Checked)
+        self.assertFalse(dlg.next.isEnabled())                                # eine reicht nicht
+        dlg.mesh.click()
+        self.assertEqual(dlg.order, [79, 78])                                 # Reihenfolge wie am Headset
+        self.assertEqual(dlg.items[5].checkState(), Qt.CheckState.Unchecked)
+        dlg.next.click()
+        self.assertEqual((dlg.pages.currentIndex(), dlg.next.isEnabled()), (1, False))
+        dlg.set_sound(wav)
+        self.assertTrue(dlg.next.isEnabled())
+        self.assertIn("only room for", dlg.room.text())
+        self.assertFalse(dlg.space.isHidden())
+        dlg.apply_space(["CN", "SP"])
+        self.assertEqual((dlg.room.text(), dlg.space.isHidden()), ("", True))
+        dlg.first.setCurrentIndex(1)
+        self.assertEqual(dlg.numbers(), [78, 79])
+        dlg.back.click()
+        dlg.next.click()
+        self.assertEqual(dlg.numbers(), [78, 79])                             # Wahl bleibt erhalten
+        dlg.first.setCurrentIndex(0)
+        p.replace_group(dlg)
+        wait_tasks(p)
+        self.assertEqual({k: (r.silent, round(r.seconds, 1)) for k, r in s.replacements.items()},
+                         {("GM", 79): (False, 2.0), ("GM", 78): (True, 0.3)})
+        row = [r["num"] for r in p.rows_shown].index(78)
+        self.assertIn("79", p.table.cellWidget(row, 3).findChild(QLabel).text())
+        p.undo(78)
+        self.assertEqual(s.replacements, {})
 
 
 if __name__ == "__main__":

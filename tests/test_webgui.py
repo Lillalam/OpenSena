@@ -92,6 +92,30 @@ class TestPromptSession(unittest.TestCase):
         self.assertEqual((s.give_up, len(s.replacements)), (("CN", "SP"), 2))
         self.assertEqual(round(s.replacements[("GM", 1)].seconds, 1), 2.0)      # nichts verändert
 
+    def test_one_sound_for_several_prompts(self):
+        s, _files = self.session_with_languages()
+        s.set_give_up(["CN", "SP"])
+        snd = tone(900, 2.0)
+        a, b = s.replace_group("GM", [3, 1], snd, source_name="x.wav")
+        self.assertEqual((a.num, a.silent, round(a.seconds, 1), a.group), (3, False, 2.0, (3, 1)))
+        self.assertEqual((b.num, b.silent, round(b.seconds, 1)), (1, True, 0.3))
+        out = PromptSession(s.build())
+        self.assertAlmostEqual(len(out.original_samples("GM", 3)) / vp.RATE, 2.0, delta=0.01)
+        self.assertEqual(max(map(abs, out.original_samples("GM", 1))), 0)
+        self.assertEqual(out.img.read("/GM_TARGET/2.prm"), s.img.read("/GM_TARGET/2.prm"))
+        s.set_give_up([])                                         # Gruppe übersteht den Platzwechsel
+        self.assertEqual(s.replacements[("GM", 1)].group, (3, 1))
+        s.remove("GM", 1)                                         # gehört zusammen → beide zurück
+        self.assertEqual(s.replacements, {})
+        reps = s.replace_group("GM", [1, 2, 3], snd, source_name="x.wav", once=False)
+        self.assertEqual([(r.silent, r.trimmed) for r in reps], [(False, True)] * 3)
+        before = dict(s.replacements)
+        with self.assertRaises(EditError):                        # zu lang, kürzen aus → nichts geändert
+            s.replace_group("GM", [1, 4], snd, source_name="y.wav", trim=False)
+        self.assertEqual(s.replacements, before)
+        with self.assertRaises(EditError):
+            s.replace_group("GM", [1, 1], snd, source_name="y.wav")
+
     def test_space_survives_reload(self):
         """Eine schon angepasste Datei weiter bearbeiten: Der freie Platz am Ende zählt noch."""
         s, _files = self.session_with_languages()

@@ -39,6 +39,9 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
    progress. Then switch the headset off and on again. All prompts are replaced each time, so to add
    more sounds later, open the file you saved in step 3 and continue from there.
 
+**One sound for several prompts:** *Replace several …* lets you tick prompts and choose one sound for
+them, e.g. for the two prompts the mesh button plays one after the other.
+
 **Longer sounds:** normally a new sound can only be as long as the
 original. With *Space for longer sounds …* you choose languages you do not need, e.g. Chinese and
 Spanish – that frees more than 200 seconds. If one of those languages is selected on the headset, it

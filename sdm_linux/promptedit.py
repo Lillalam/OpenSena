@@ -35,11 +35,14 @@ class Replacement:
     full: list = field(default_factory=list, repr=False)   # ungekürzt (höchstens MAX_PROMPT), Pegel angepasst
     trim: bool = True                                      # darf bei Platzmangel gekürzt werden
     all_languages: bool = False
+    group: tuple = ()                                      # Nummern, die zusammen ersetzt wurden (Reihenfolge)
+    silent: bool = False                                   # still, weil der Sound bei group[0] kommt
 
     def to_dict(self) -> dict:
         return {"lang": self.lang, "num": self.num, "source": self.source_name,
                 "targets": list(self.targets), "seconds": round(self.seconds, 3),
-                "trimmed": self.trimmed, "gain_db": self.gain_db}
+                "trimmed": self.trimmed, "gain_db": self.gain_db,
+                "group": list(self.group), "silent": self.silent}
 
 
 #: Dateiendungen, die beim Ordner-Import als Ansage gelten
@@ -294,16 +297,59 @@ class PromptSession:
                 raise
         return rep
 
-    def prepare_file(self, lang: str, num: int, audio_path: str, *, source_name: Optional[str] = None,
-                     **kw) -> Replacement:
+    @staticmethod
+    def load_sound(audio_path: str) -> list[int]:
         try:
-            samples = vp.load_audio(audio_path)
+            return vp.load_audio(audio_path)
         except vp.VpError as exc:
             raise EditError(str(exc)) from exc
         except Exception as exc:                        # z. B. kein WAV ohne ffmpeg
             raise EditError(_("Cannot read the audio file: {err}", err=exc)) from exc
-        return self.prepare_samples(lang, num, samples,
+
+    def prepare_file(self, lang: str, num: int, audio_path: str, *, source_name: Optional[str] = None,
+                     **kw) -> Replacement:
+        return self.prepare_samples(lang, num, self.load_sound(audio_path),
                                     source_name=source_name or os.path.basename(audio_path), **kw)
+
+    #: Länge einer stillen Ansage (am Headset bewährt)
+    SILENCE = 0.3
+
+    def group_room(self, lang: str, nums: list[int], *, once: bool = True,
+                   all_languages: bool = False) -> float:
+        """Sekunden, die ein gemeinsamer Sound für diese Ansagen etwa lang sein darf."""
+        caps = [self._capacity(self.targets_for(lang, n, all_languages=all_languages))
+                for n in (nums[:1] if once else nums)]
+        room = min(caps) * 2 / vp.RATE
+        return min(room, self.free_seconds() / len(nums)) if self.give_up and not once else room
+
+    def replace_group(self, lang: str, nums: list[int], samples: list[int], *, source_name: str,
+                      once: bool = True, **kw) -> list[Replacement]:
+        """Mehrere Ansagen durch einen Sound ersetzen.
+
+        ``once``: Der Sound kommt bei ``nums[0]``, die übrigen werden still – für Ansagen, die das
+        Headset direkt nacheinander spielt. Sonst spielt jede der Ansagen den Sound.
+        """
+        nums = list(dict.fromkeys(nums))
+        if len(nums) < 2:
+            raise EditError(_("Tick at least two prompts."))
+        lang, group, before = self._check_lang(lang), tuple(nums), dict(self.replacements)
+        try:
+            for n in nums:                                # alte Ersetzungen (auch alte Gruppen) weg
+                self.remove(lang, n)
+            # die stillen zuerst: das macht Platz, und bei geteilten Daten gewinnt der Sound
+            for n in reversed(nums):
+                silent = once and n != nums[0]
+                if silent:
+                    rep = self.prepare_samples(lang, n, [0] * int(self.SILENCE * vp.RATE),
+                                               source_name=_("silent"), keep_level=True,
+                                               all_languages=kw.get("all_languages", False))
+                else:
+                    rep = self.prepare_samples(lang, n, samples, source_name=source_name, **kw)
+                self.replacements[(rep.lang, n)] = dataclasses.replace(rep, group=group, silent=silent)
+        except EditError:
+            self.replacements = before
+            raise
+        return [self.replacements[(lang, n)] for n in nums]
 
     # --- Ordner-Import ------------------------------------------------------------
     def scan_folder(self, folder: str, *, lang: Optional[str] = None) -> list[tuple[str, int, str]]:
@@ -391,9 +437,12 @@ class PromptSession:
         return res
 
     def remove(self, lang: str, num: int) -> None:
+        """Original wiederherstellen; gemeinsam ersetzte Ansagen gehören zusammen."""
         path = self._path(lang, num)
+        hit = [r for r in self.replacements.values() if path in r.targets]
+        groups = {(r.lang, r.group) for r in hit if r.group}
         for key, rep in list(self.replacements.items()):
-            if path in rep.targets:
+            if rep in hit or (rep.lang, rep.group) in groups:
                 del self.replacements[key]
 
     def clear(self) -> None:

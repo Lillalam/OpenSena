@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-    QPushButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget, QTableWidget,
+    QPushButton, QRadioButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget, QTableWidget,
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -677,6 +677,240 @@ class SpaceDialog(QDialog):
             self.ok.setEnabled(False)
 
 
+class GroupDialog(QDialog):
+    """Mehrere Ansagen durch einen Sound ersetzen: 1. Ansagen anhaken, 2. Sound wählen."""
+
+    #: Ansagen, die das Headset direkt nacheinander spielt (Reihenfolge am 30K V2 geprüft)
+    MESH = (79, 78)
+
+    def __init__(self, page: "PromptsPage"):
+        super().__init__(page)
+        self.page = page
+        self.session, self.lang = page.win.core.session, page.lang_code
+        self.order: list[int] = []                        # in der Reihenfolge des Anhakens
+        self.samples: list[int] = []
+        self.source = ""
+        self.setWindowTitle(_("Replace several prompts"))
+        self.setMinimumWidth(520)
+        lay = QVBoxLayout(self)
+        self.pages = QStackedWidget()
+        lay.addWidget(self.pages, 1)
+
+        # Schritt 1
+        one = QWidget()
+        v = QVBoxLayout(one)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(10)
+        v.addWidget(QLabel(_("Step 1 of 2: Which prompts?"), objectName="h2"))
+        v.addWidget(QLabel(_("Tick all prompts that one sound should replace."), wordWrap=True))
+        h = QHBoxLayout()
+        self.search = QLineEdit(placeholderText=_("Search text or number"))
+        self.search.setClearButtonEnabled(True)
+        h.addWidget(self.search, 1)
+        self.mesh = QPushButton(_("Select mesh button"))
+        self.mesh.setToolTip(_("Ticks the two prompts the headset plays one after the other when you press "
+                               "the mesh button."))
+        h.addWidget(self.mesh)
+        v.addLayout(h)
+        self.list = QListWidget()
+        self.list.setMinimumHeight(240)
+        self.items: dict[int, QListWidgetItem] = {}
+        for r in page.rows:
+            it = QListWidgetItem(self.label(r["num"]))
+            it.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Unchecked)
+            it.setData(Qt.ItemDataRole.UserRole, r["num"])
+            self.items[r["num"]] = it
+            self.list.addItem(it)
+        self.mesh.setVisible(all(n in self.items for n in self.MESH))
+        v.addWidget(self.list, 1)
+        self.count = QLabel("", objectName="muted", wordWrap=True)
+        v.addWidget(self.count)
+        self.pages.addWidget(one)
+
+        # Schritt 2
+        two = QWidget()
+        v = QVBoxLayout(two)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(10)
+        v.addWidget(QLabel(_("Step 2 of 2: Which sound?"), objectName="h2"))
+        h = QHBoxLayout()
+        self.pick = QPushButton(_("Choose sound …"))
+        h.addWidget(self.pick)
+        self.file = QLabel(_("No sound chosen yet"), objectName="muted", wordWrap=True)
+        h.addWidget(self.file, 1)
+        v.addLayout(h)
+        self.once = QRadioButton(_("Play it once for all of them"), checked=True)
+        v.addWidget(self.once)
+        v.addWidget(QLabel(_("For prompts the headset plays directly one after the other. The sound comes at the "
+                             "first one, the others become silent."), objectName="muted", wordWrap=True))
+        h = QHBoxLayout()
+        self.first_lbl = QLabel(_("Comes first:"))
+        h.addWidget(self.first_lbl)
+        self.first = QComboBox()
+        h.addWidget(self.first, 1)
+        v.addLayout(h)
+        self.each = QRadioButton(_("Play it at each of them"))
+        v.addWidget(self.each)
+        v.addWidget(QLabel(_("For prompts that come at different times."), objectName="muted", wordWrap=True))
+        self.room = QLabel("", wordWrap=True)
+        v.addWidget(self.room)
+        self.space = QPushButton(_("Space for longer sounds …"))
+        h = QHBoxLayout()
+        h.addWidget(self.space)
+        h.addStretch(1)
+        v.addLayout(h)
+        v.addStretch(1)
+        self.pages.addWidget(two)
+
+        foot = QHBoxLayout()
+        self.back = QPushButton(_("Back"))
+        self.cancel = QPushButton(_("Cancel"))
+        self.next = primary(_("Next"))
+        foot.addWidget(self.back)
+        foot.addStretch(1)
+        foot.addWidget(self.cancel)
+        foot.addWidget(self.next)
+        lay.addLayout(foot)
+
+        self.list.itemChanged.connect(self._ticked)
+        self.search.textChanged.connect(self._filter)
+        self.mesh.clicked.connect(self.select_mesh)
+        self.pick.clicked.connect(self.choose)
+        self.once.toggled.connect(self.update_state)
+        self.first.currentIndexChanged.connect(self.update_state)
+        self.space.clicked.connect(self.make_room)
+        self.back.clicked.connect(lambda: self.show_step(0))
+        self.cancel.clicked.connect(self.reject)
+        self.next.clicked.connect(self._next)
+        self.show_step(0)
+
+    def label(self, n: int) -> str:
+        said = prompt_texts.text(n, self.lang, i18n.language())
+        return f"{n} · {said}" if said else _("Prompt {n}", n=n)
+
+    # --- Schritt 1 -------------------------------------------------------------
+    def _ticked(self, it):
+        n = it.data(Qt.ItemDataRole.UserRole)
+        if it.checkState() == Qt.CheckState.Checked:
+            if n not in self.order:
+                self.order.append(n)
+        elif n in self.order:
+            self.order.remove(n)
+        self.update_state()
+
+    def _filter(self, text):
+        f = text.strip().casefold()
+        for it in self.items.values():
+            it.setHidden(f not in it.text().casefold())
+
+    def select_mesh(self):
+        self.search.clear()
+        for n, it in self.items.items():
+            if n not in self.MESH:
+                it.setCheckState(Qt.CheckState.Unchecked)
+        for n in self.MESH:
+            self.items[n].setCheckState(Qt.CheckState.Checked)
+        self.order = list(self.MESH)
+        self.list.scrollToItem(self.items[self.MESH[1]], QAbstractItemView.ScrollHint.PositionAtCenter)
+        self.update_state()
+
+    # --- Schritt 2 -------------------------------------------------------------
+    def show_step(self, i: int):
+        if i == 1:
+            keep = self.first.currentData() if self.first.currentData() in self.order[1:] else None
+            self.first.blockSignals(True)
+            self.first.clear()
+            for n in self.order:
+                self.first.addItem(self.label(n), n)
+            if keep is not None and self._shown == sorted(self.order):
+                self.first.setCurrentIndex(self.first.findData(keep))
+            self.first.blockSignals(False)
+            self._shown = sorted(self.order)
+        self.pages.setCurrentIndex(i)
+        self.update_state()
+
+    _shown: Optional[list] = None
+
+    def numbers(self) -> list[int]:
+        """Die Ansagen, die erste zuerst."""
+        n = self.first.currentData()
+        return [n] + [x for x in self.order if x != n]
+
+    def choose(self):
+        path = self.page.ask_sound(_("Choose a sound"))
+        if path:
+            self.set_sound(path)
+
+    def set_sound(self, path):
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            samples = self.session.load_sound(path)
+        except EditError as exc:
+            QApplication.restoreOverrideCursor()
+            return self.page.win.error(_("The sound could not be used."), str(exc))
+        QApplication.restoreOverrideCursor()
+        self.samples, self.source = samples, os.path.basename(path)
+        self.file.setText(f"{self.source} · {num(len(samples) / vp.RATE)} s")
+        self.update_state()
+
+    def make_room(self):
+        dlg = SpaceDialog(self.session, self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.apply_space(dlg.selected())
+
+    def apply_space(self, langs):
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        err = None
+        try:
+            with self.page.win.core.lock:
+                self.session.set_give_up(langs)
+        except EditError as exc:
+            err = str(exc)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.page.refresh()
+        self.update_state()
+        if err:
+            self.page.win.error(_("The space could not be changed."), err)
+
+    def update_state(self, *_a):
+        step = self.pages.currentIndex()
+        self.back.setVisible(step == 1)
+        self.next.setText(_("Next") if step == 0 else _("Replace"))
+        if step == 0:
+            n = len(self.order)
+            self.count.setText(_("{n} ticked", n=n) if n > 1 else _("Tick at least two prompts."))
+            self.next.setEnabled(n > 1)
+            return
+        once = self.once.isChecked()
+        self.first.setEnabled(once)
+        self.first_lbl.setEnabled(once)
+        ok, text, short = bool(self.samples), "", False
+        try:
+            room = self.session.group_room(self.lang, self.numbers(), once=once,
+                                           all_languages=self.page.all_langs.isChecked())
+            long = len(self.samples) / vp.RATE
+            short = ok and long > room + 0.01
+            if short:
+                text = _("Your sound is {a} s long, but there is only room for {b} s.", a=num(long), b=num(room))
+                if self.page.trim.isChecked():
+                    text += " " + _("The rest will be cut off.")
+                else:
+                    ok = False
+        except EditError as exc:
+            ok, text = False, str(exc)
+        self.room.setText(text)
+        self.space.setVisible(short)
+        self.next.setEnabled(ok)
+
+    def _next(self):
+        if self.pages.currentIndex() == 0:
+            self.show_step(1)
+        else:
+            self.accept()
+
+
 class InstallDialog(QDialog):
     """Ansagen aufs Headset übertragen: Rückfrage, Fortschritt, Ergebnis."""
 
@@ -894,7 +1128,12 @@ class PromptsPage(QWidget):
                  "to the headset's format and matched to the original volume.")
         if not vp.find_ffmpeg():
             hint += " " + _("Without ffmpeg only WAV files can be used.")
-        lay.addWidget(QLabel(hint, objectName="muted", wordWrap=True))
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel(hint, objectName="muted", wordWrap=True), 1)
+        self.group_btn = QPushButton(_("Replace several …"))
+        self.group_btn.setToolTip(_("One sound for several prompts, e.g. for the mesh button."))
+        bar.addWidget(self.group_btn)
+        lay.addLayout(bar)
 
         self.table = PromptTable()
         self.table.setHorizontalHeaderLabels(["", _("Prompt"), _("Length"), _("New sound"), ""])
@@ -930,7 +1169,7 @@ class PromptsPage(QWidget):
         for w in (self.reset_btn, self.save_btn, self.install_btn):
             foot.addWidget(w)
         for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn, self.install_btn,
-                  self.space_btn):
+                  self.space_btn, self.group_btn):
             w.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         lay.addLayout(top)
         lay.addLayout(foot)
@@ -945,6 +1184,7 @@ class PromptsPage(QWidget):
         self.reset_btn.clicked.connect(self.reset_all)
         self.save_btn.clicked.connect(self.save)
         self.space_btn.clicked.connect(self.choose_space)
+        self.group_btn.clicked.connect(self.choose_group)
         self.install_btn.clicked.connect(self.install)
         win.player.changed.connect(lambda _k: self.fill())
         self.rows_shown: list[dict] = []
@@ -988,6 +1228,7 @@ class PromptsPage(QWidget):
         self.space_lbl.setText(_("{s} seconds free", s=int(free)) if s.give_up else
                                _("Sounds were shortened. “Space for longer sounds …” makes room for them.")
                                if short else "")
+        self.group_btn.setEnabled(self.lang_code not in s.give_up)
         self.fill()
         if n:
             self.changed.setText(_("{n} prompt(s) changed", n=n)
@@ -1027,6 +1268,8 @@ class PromptsPage(QWidget):
                 h.setContentsMargins(4, 0, 4, 0)
                 h.addWidget(self._play_button((r["lang"], r["num"], "new"), r["num"], "new"))
                 txt = f"{rep['source']} · {num(rep['seconds'])} s"
+                if rep["silent"]:
+                    txt = _("silent · sound at {n}", n=rep["group"][0])
                 if rep["trimmed"]:
                     txt += " · " + _("shortened")
                 if len(rep["targets"]) > 1:
@@ -1035,7 +1278,8 @@ class PromptsPage(QWidget):
                 lbl.setToolTip(txt)
                 h.addWidget(lbl, 1)
                 undo = QToolButton(icon=icon("undo"), autoRaise=True)
-                undo.setToolTip(_("Restore original"))
+                undo.setToolTip(_("Restore original") if not rep["group"] else
+                                _("Restore originals ({list})", list=", ".join(map(str, rep["group"]))))
                 undo.clicked.connect(lambda _c=False, n=r["num"]: self.undo(n))
                 h.addWidget(undo)
                 t.setCellWidget(i, 3, w)
@@ -1070,13 +1314,39 @@ class PromptsPage(QWidget):
         except Exception as exc:
             self.win.error(_("Cannot play the sound."), str(exc))
 
-    def choose(self, number):
-        path, _f = QFileDialog.getOpenFileName(self, _("Choose a sound for prompt {n}", n=number),
+    def ask_sound(self, title: str) -> str:
+        path, _f = QFileDialog.getOpenFileName(self, title,
                                                self.win.settings.value("audio_dir", os.path.expanduser("~")),
                                                self.AUDIO_FILTER)
         if path:
             self.win.settings.setValue("audio_dir", os.path.dirname(path))
+        return path
+
+    def choose(self, number):
+        path = self.ask_sound(_("Choose a sound for prompt {n}", n=number))
+        if path:
             self.replace(number, path)
+
+    def choose_group(self):
+        dlg = GroupDialog(self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.replace_group(dlg)
+
+    def replace_group(self, dlg: GroupDialog):
+        core, lang, nums = self.win.core, self.lang_code, dlg.numbers()
+        samples, opts = dlg.samples, dict(
+            source_name=dlg.source, once=dlg.once.isChecked(), gain_db=float(self.gain.value()),
+            trim=self.trim.isChecked(), all_languages=self.all_langs.isChecked())
+        self.win.status(_("Converting {file} …", file=dlg.source))
+
+        def work(report):
+            with core.lock:
+                return core.session.replace_group(lang, nums, samples, **opts)
+
+        def done(reps):
+            self.win.status(_("{n} prompts replaced by {file}", n=len(reps), file=reps[0].source_name))
+            self.reload()
+        run_task(self, work, done, lambda m: self.win.error(_("The sound could not be used."), m))
 
     def replace(self, number, path):
         core, lang = self.win.core, self.lang_code
