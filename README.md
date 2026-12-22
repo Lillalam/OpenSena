@@ -1,10 +1,10 @@
-# SDM Linux – Sena Device Manager for Linux (unofficial)
+# OpenSena – Sena Device Manager for Linux (unofficial)
 
 **Your own voice prompts for the Sena 30K – and finally a Sena Device Manager for Linux.**
 
 - 🎙️ **Custom voice prompts:** replace the headset's spoken announcements with any sound you like –
   your own voice, a sound effect, a different language.
-- 🐧 **Made for Linux:** Sena's own Device Manager only exists for Windows and macOS. SDM Linux is a
+- 🐧 **Made for Linux:** Sena's own Device Manager only exists for Windows and macOS. OpenSena is a
   native Linux app (AppImage) – and runs on **Windows and macOS** too.
 - ⬇️ **Latest firmware straight from Sena**, checked before use.
 
@@ -13,14 +13,14 @@ motorcycle intercom, for Arch, CachyOS, Ubuntu, Debian, Fedora, Mint and others.
 
 Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
-![SDM Linux – voice prompts](docs/screenshots/prompts-en.png)
+![OpenSena – voice prompts](docs/screenshots/prompts-en.png)
 
 > [!WARNING]
 > **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.1); the Windows and macOS
 > versions have not been tested on real computers yet. Please [report problems](../../issues) – that helps a lot.
 
 > [!IMPORTANT]
-> SDM Linux is an **unofficial** project, not made by or affiliated with Sena Technologies.
+> OpenSena is an **unofficial** project, not made by or affiliated with Sena Technologies.
 > **Installing voice prompts on the headset works on Linux with the Sena 30K V2** – at your own risk, so
 > far tested on one headset. If the transfer is interrupted, prompts may be missing until you repeat it.
 > The main firmware is never written; use Sena's own app for firmware updates.
@@ -73,9 +73,9 @@ Get the file for your system from the [releases page](../../releases) (currently
 
 | System | File | How to start |
 |---|---|---|
-| **Linux** (x86_64, distributions from 2022 on) | `SDM_Linux-…-x86_64.AppImage` | make executable, double-click |
-| **Windows** 10/11 (64-bit) | `SDM_Linux-…-windows-x64.zip` | unzip, start `SDM Linux.exe` |
-| **macOS** (Apple silicon, M1 and newer) | `SDM_Linux-…-macos-arm64.dmg` | open, drag the app to *Applications* |
+| **Linux** (x86_64, distributions from 2022 on) | `OpenSena-…-x86_64.AppImage` | make executable, double-click |
+| **Windows** 10/11 (64-bit) | `OpenSena-…-windows-x64.zip` | unzip, start `OpenSena.exe` |
+| **macOS** (Apple silicon, M1 and newer) | `OpenSena-…-macos-arm64.dmg` | open, drag the app to *Applications* |
 
 For MP3/OGG/FLAC you need **ffmpeg** (Linux: package manager, Windows: `winget install ffmpeg`,
 macOS: `brew install ffmpeg`). Without it, WAV files work.
@@ -83,15 +83,15 @@ macOS: `brew install ffmpeg`). Without it, WAV files work.
 ### Linux
 
 ```bash
-chmod +x SDM_Linux-*-x86_64.AppImage
-./SDM_Linux-*-x86_64.AppImage
+chmod +x OpenSena-*-x86_64.AppImage
+./OpenSena-*-x86_64.AppImage
 ```
 Or right-click → *Properties* → *Allow executing as program*. On the **About** page,
 *Add to application menu* creates a menu entry. Needs glibc 2.34 or newer (Ubuntu 22.04,
 Debian 12, Fedora 36, Linux Mint 21, Arch/Manjaro/CachyOS, openSUSE Tumbleweed, …).
 
 To talk to a connected headset, the app asks once for your password to install a small USB access
-rule (`/etc/udev/rules.d/60-sdm-linux.rules`) – button **Allow access …** on the start page.
+rule (`/etc/udev/rules.d/60-opensena.rules`) – button **Allow access …** on the start page.
 
 <details>
 <summary>The AppImage does not start?</summary>
@@ -103,7 +103,7 @@ rule (`/etc/udev/rules.d/60-sdm-linux.rules`) – button **Allow access …** on
 
 ### Windows
 
-Unzip and start **`SDM Linux.exe`** – no installation needed.
+Unzip and start **`OpenSena.exe`** – no installation needed.
 
 > [!NOTE]
 > The program is **not signed**. Windows SmartScreen warns the first time:
@@ -111,7 +111,7 @@ Unzip and start **`SDM Linux.exe`** – no installation needed.
 
 ### macOS
 
-Open the `.dmg` and drag **SDM Linux** to *Applications*.
+Open the `.dmg` and drag **OpenSena** to *Applications*.
 
 > [!NOTE]
 > The app is **not notarized by Apple**. macOS blocks it on first start: open
@@ -123,12 +123,12 @@ Open the `.dmg` and drag **SDM Linux** to *Applications*.
 The Linux AppImage also contains the command-line tool:
 
 ```bash
-./SDM_Linux-*-x86_64.AppImage --help
-./SDM_Linux-*-x86_64.AppImage update --check --model 30KV2      # newest version on Sena's server
-./SDM_Linux-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang EN
-./SDM_Linux-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img prompts/ --lang EN
+./OpenSena-*-x86_64.AppImage --help
+./OpenSena-*-x86_64.AppImage update --check --model 30KV2      # newest version on Sena's server
+./OpenSena-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang EN
+./OpenSena-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img prompts/ --lang EN
 #   … edit prompts/EN/*.wav …
-./SDM_Linux-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img prompts/ my-firmware.img --trim
+./OpenSena-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img prompts/ my-firmware.img --trim
 ```
 
 Details (in German): [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
@@ -136,9 +136,9 @@ Details (in German): [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
 ## Building from source
 
 ```bash
-git clone https://github.com/Lillalam/SDM-Linux.git && cd SDM-Linux
+git clone https://github.com/Lillalam/OpenSena.git && cd OpenSena
 python3 -m venv .venv && .venv/bin/pip install PySide6-Essentials==6.12.1
-.venv/bin/python -m sdm_linux gui                       # start the app
+.venv/bin/python -m opensena gui                       # start the app
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests
 python3 tools/i18n_check.py                             # translations complete?
 ```
@@ -155,7 +155,7 @@ The AppImage script downloads pinned, checksum-verified versions of Python
 ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)),
 [appimagetool](https://github.com/AppImage/appimagetool) and the AppImage runtime.
 
-Translations live in [`sdm_linux/locale_de.py`](sdm_linux/locale_de.py) (English source text →
+Translations live in [`opensena/locale_de.py`](opensena/locale_de.py) (English source text →
 German). New languages are welcome.
 
 ## Related projects
@@ -172,7 +172,7 @@ German). New languages are welcome.
 
 ## Legal
 
-SDM Linux is an independent project and is not affiliated with, endorsed or supported by
+OpenSena is an independent project and is not affiliated with, endorsed or supported by
 Sena Technologies. "Sena" and "30K" are trademarks of their respective owners.
 Sena firmware is copyrighted and is **not** included: the app downloads it from Sena's servers
 for your own device. Do not redistribute firmware files, modified or not.

@@ -7,7 +7,7 @@ import ast
 import os
 import sys
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sdm_linux")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "opensena")
 
 
 def strings() -> dict[str, str]:
@@ -27,10 +27,10 @@ def strings() -> dict[str, str]:
 
 def main() -> int:
     sys.path.insert(0, os.path.join(ROOT, ".."))
-    from sdm_linux.locale_de import DE
+    from opensena.locale_de import DE
     src = strings()
     missing = [s for s in src if s not in DE]
-    from sdm_linux.locale_de import DYNAMIC
+    from opensena.locale_de import DYNAMIC
     unused = [s for s in DE if s not in src and s not in DYNAMIC]
     for s in missing:
         print(f"FEHLT  {src[s]}: {s!r}")

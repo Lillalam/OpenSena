@@ -114,7 +114,7 @@ def keep_awake():
     if exe:
         with contextlib.suppress(OSError):
             proc = subprocess.Popen(
-                [exe, "--what=sleep:idle:shutdown", "--who=SDM Linux", "--why=Voice prompts are being installed",
+                [exe, "--what=sleep:idle:shutdown", "--who=OpenSena", "--why=Voice prompts are being installed",
                  "sleep", "1800"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         yield

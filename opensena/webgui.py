@@ -5,7 +5,7 @@ irgendein Browser. Mit Chromium/Chrome/Brave/Edge/Vivaldi öffnet sie sich als
 eigenes App-Fenster, sonst im Standardbrowser.
 
 Sicherheit: Der Server lauscht nur auf 127.0.0.1. Jede API-Anfrage braucht ein
-zufälliges Token (Header `X-SDM-Token` oder `?t=`), und der Host-Header muss
+zufälliges Token (Header `X-OpenSena-Token` oder `?t=`), und der Host-Header muss
 127.0.0.1/localhost mit dem richtigen Port sein (Schutz gegen fremde Webseiten
 und DNS-Rebinding). Es wird nichts auf ein Gerät geschrieben.
 """
@@ -43,13 +43,13 @@ IDLE_EXIT_S = 180          # Seite zu? Nach 3 min ohne Lebenszeichen beenden
 # HTTP
 # =============================================================================
 class Handler(BaseHTTPRequestHandler):
-    server_version = "sdm-linux"
+    server_version = "opensena"
     app: App
     token: str
     port: int
 
     def log_message(self, fmt, *args):                 # leise
-        if os.environ.get("SDM_GUI_DEBUG"):
+        if os.environ.get("OPENSENA_GUI_DEBUG"):
             sys.stderr.write("gui: " + fmt % args + "\n")
 
     # --- Hilfen ----------------------------------------------------------------
@@ -74,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         return host in (f"127.0.0.1:{self.port}", f"localhost:{self.port}")
 
     def _token_ok(self, query: dict) -> bool:
-        given = self.headers.get("X-SDM-Token") or (query.get("t") or [""])[0]
+        given = self.headers.get("X-OpenSena-Token") or (query.get("t") or [""])[0]
         return secrets.compare_digest(given, self.token)
 
     def _body(self) -> bytes:
@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
         except ApiError as exc:
             self._json({"error": str(exc)}, exc.status)
         except Exception as exc:
-            if os.environ.get("SDM_GUI_DEBUG"):
+            if os.environ.get("OPENSENA_GUI_DEBUG"):
                 traceback.print_exc()
             self._json({"error": f"{type(exc).__name__}: {exc}"}, 500)
 
@@ -253,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
             name_ = s.output_name()
             return self._send(200, out, "application/octet-stream", {
                 "Content-Disposition": f'attachment; filename="{name_}"',
-                "X-SDM-Report": json.dumps(report)})
+                "X-OpenSena-Report": json.dumps(report)})
         if method == "POST" and name == "quit":
             self._json({"ok": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -305,7 +305,7 @@ def run(*, port: int = 0, open_browser: bool = True, token: Optional[str] = None
         idle_exit: bool = True) -> int:
     app = App()
     srv, url, _ = make_server(app, port=port, token=token)
-    print(f"sdm-linux Oberfläche läuft: {url}")
+    print(f"opensena Oberfläche läuft: {url}")
     print("Beenden: Knopf „Beenden“ in der Oberfläche oder Strg+C hier.")
     if open_browser:
         print(f"Geöffnet im {open_window(url)}.")

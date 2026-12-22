@@ -1,8 +1,8 @@
-"""Tests für sdm_linux/hid30k.py – Container, CRC, Versionsvergleich, Update-Ablauf.
+"""Tests für opensena/hid30k.py – Container, CRC, Versionsvergleich, Update-Ablauf.
 
 Kein echtes Gerät, kein Flashen. Der Ablauf wird gegen ein kleines Fake-HID
 geprüft, das jedes Kommando mitschreibt. Der Test gegen die echte Firmware
-läuft nur, wenn sie im Cache liegt (~/.cache/sdm-linux/30K_v3.5-build0.img).
+läuft nur, wenn sie im Cache liegt (~/.cache/opensena/30K_v3.5-build0.img).
 """
 import errno
 import os
@@ -12,10 +12,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sdm_linux import hid30k as h
+from opensena import hid30k as h
 
-REAL_IMG = os.path.expanduser("~/.cache/sdm-linux/30K_v3.5-build0.img")
-REAL_V2_IMG = os.path.expanduser("~/.cache/sdm-linux/30K-v4.5.2-build0.img")
+REAL_IMG = os.path.expanduser("~/.cache/opensena/30K_v3.5-build0.img")
+REAL_V2_IMG = os.path.expanduser("~/.cache/opensena/30K-v4.5.2-build0.img")
 
 
 def make_sections(app0=2500, app1=1500, sub=130):

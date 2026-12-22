@@ -1,4 +1,4 @@
-"""Tests für sdm_linux.dfufile (nur synthetische Dateien, kein Gerät, keine Downloads)."""
+"""Tests für opensena.dfufile (nur synthetische Dateien, kein Gerät, keine Downloads)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
-from sdm_linux import dfufile as D  # noqa: E402
+from opensena import dfufile as D  # noqa: E402
 
 
 def _rand(n: int, seed: int) -> bytes:
@@ -433,7 +433,7 @@ class CliTests(unittest.TestCase):
     def test_module_entry_point(self):
         import subprocess
         # ohne -I, damit das Projektverzeichnis (cwd) im Suchpfad liegt
-        r = subprocess.run([sys.executable, "-m", "sdm_linux.dfufile", "info", str(self.src)],
+        r = subprocess.run([sys.executable, "-m", "opensena.dfufile", "info", str(self.src)],
                            cwd=PROJECT_DIR, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("CSR-Header", r.stdout)

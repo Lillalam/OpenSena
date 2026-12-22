@@ -1,4 +1,4 @@
-"""Tests für sdm_linux/prompts.py (.idx-Kopf, PCM, IMA-ADPCM, WAV)."""
+"""Tests für opensena/prompts.py (.idx-Kopf, PCM, IMA-ADPCM, WAV)."""
 
 import io
 import math
@@ -11,7 +11,7 @@ _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-from sdm_linux import prompts  # noqa: E402
+from opensena import prompts  # noqa: E402
 
 
 def _sine(n, freq=440, rate=8000, amp=12000):

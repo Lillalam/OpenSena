@@ -20,16 +20,16 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from sdm_linux import firmware_server as fs  # noqa: E402
-from sdm_linux import appcore, dfu, hid30k, i18n, install, vp  # noqa: E402
-from sdm_linux.promptedit import PromptSession  # noqa: E402
+from opensena import firmware_server as fs  # noqa: E402
+from opensena import appcore, dfu, hid30k, i18n, install, vp  # noqa: E402
+from opensena.promptedit import PromptSession  # noqa: E402
 from test_webgui import make_firmware, tone, wav_file_bytes  # noqa: E402
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
     from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
     from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLabel, QMessageBox, QPlainTextEdit
-    from sdm_linux import qtapp
+    from opensena import qtapp
     HAVE_QT = True
 except ImportError:                                   # pragma: no cover
     HAVE_QT = False
@@ -45,7 +45,7 @@ class TestI18n(unittest.TestCase):
     def test_catalog_complete(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
         import i18n_check
-        from sdm_linux.locale_de import DE, DYNAMIC
+        from opensena.locale_de import DE, DYNAMIC
         src = i18n_check.strings()
         self.assertGreater(len(src), 100)
         self.assertEqual([s for s in src if s not in DE], [])
@@ -53,7 +53,7 @@ class TestI18n(unittest.TestCase):
 
     def test_placeholders_match(self):
         import string
-        from sdm_linux.locale_de import DE
+        from opensena.locale_de import DE
         names = lambda t: sorted(f[1] for f in string.Formatter().parse(t) if f[1])
         for en, de in DE.items():
             self.assertEqual(names(en), names(de), en)
@@ -111,13 +111,13 @@ class TestAppCore(unittest.TestCase):
             self.assertTrue(rule.startswith(tmpdir))
             self.assertEqual(pathlib.Path(rule).read_text(), pathlib.Path(appcore.RULE_PATH).read_text())
             self.assertEqual(os.stat(rule).st_mode & 0o777, 0o644)
-            self.assertIn("/etc/udev/rules.d/60-sdm-linux.rules", cmd[3])
+            self.assertIn("/etc/udev/rules.d/60-opensena.rules", cmd[3])
             self.assertIn('"$1"', cmd[3])                      # Pfad als Argument, nicht eingesetzt
         finally:
             shutil.rmtree(tmpdir)
 
     def test_windows_devices(self):
-        from sdm_linux import winhid
+        from opensena import winhid
         paths = [r"\\?\hid#vid_092b&pid_3211&mi_00#7&1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
                  r"\\?\hid#vid_092b&pid_3211&mi_00&col02#7&1&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
                  r"\\?\hid#vid_046d&pid_c52b&mi_01#8&2&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
@@ -204,8 +204,8 @@ class TestAppCore(unittest.TestCase):
         self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", (lic / "LGPL-3.0-only.txt").read_text(encoding="utf-8"))
 
     def test_beta_version_and_paths(self):
-        import sdm_linux
-        self.assertIn("beta", sdm_linux.__version__)
+        import opensena
+        self.assertIn("beta", opensena.__version__)
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
         try:
             import build_macos
@@ -214,7 +214,7 @@ class TestAppCore(unittest.TestCase):
         self.assertEqual(build_macos.apple_version("0.1.0-beta.1"), "0.1.0")
         self.assertEqual(build_macos.apple_version("1.2"), "1.2")
         if HAVE_QT:
-            from sdm_linux import qtapp
+            from opensena import qtapp
             home = os.path.expanduser("~")
             self.assertEqual(qtapp.display_path(os.path.join(home, ".cache", "x")),
                              "~" + os.sep + os.path.join(".cache", "x"))
@@ -222,7 +222,7 @@ class TestAppCore(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
     def test_read_installed_version(self):
-        from sdm_linux import hidraw
+        from opensena import hidraw
         sent = []
 
         class Fake:
@@ -274,13 +274,13 @@ class TestAppCore(unittest.TestCase):
         self.assertEqual(len(appcore.merge_companions([dev(0x3110), dev(0x3220)])), 2)
 
     def test_default_cache_dir(self):
-        from sdm_linux import firmware_server as fs
+        from opensena import firmware_server as fs
         with mock.patch.object(sys, "platform", "win32"), \
                 mock.patch.dict(os.environ, {"LOCALAPPDATA": "C:/Users/x/AppData/Local"}):
-            self.assertEqual(fs.default_cache_dir(), os.path.join("C:/Users/x/AppData/Local", "sdm-linux", "cache"))
+            self.assertEqual(fs.default_cache_dir(), os.path.join("C:/Users/x/AppData/Local", "opensena", "cache"))
         with mock.patch.object(sys, "platform", "linux"), \
                 mock.patch.dict(os.environ, {"XDG_CACHE_HOME": "/tmp/xdg"}):
-            self.assertEqual(fs.default_cache_dir(), os.path.join("/tmp/xdg", "sdm-linux"))
+            self.assertEqual(fs.default_cache_dir(), os.path.join("/tmp/xdg", "opensena"))
 
     def test_rule_matches_repo_copy(self):
         repo = os.path.join(appcore.PROJECT, "udev", appcore.UDEV_RULE)
@@ -307,11 +307,11 @@ class TestAppCore(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": self.tmp}):
             path = appcore.install_desktop_entry(python="/usr/bin/python3")
         text = pathlib.Path(path).read_text()
-        icon = os.path.join(self.tmp, ".local/share/icons/hicolor/scalable/apps/sdm-linux.svg")
+        icon = os.path.join(self.tmp, ".local/share/icons/hicolor/scalable/apps/opensena.svg")
         self.assertIn(f"\nIcon={icon}\n", text)              # voller Pfad: sofort sichtbar in Plasma
-        self.assertIn("/usr/bin/python3 -m sdm_linux gui", text)
+        self.assertIn("/usr/bin/python3 -m opensena gui", text)
         self.assertTrue(os.path.isfile(os.path.join(
-            self.tmp, ".local/share/icons/hicolor/scalable/apps/sdm-linux.svg")))
+            self.tmp, ".local/share/icons/hicolor/scalable/apps/opensena.svg")))
 
 
 # =============================================================================
@@ -632,7 +632,7 @@ class TestQtWindow(QtCase):
         self.win.status = msgs.append
         with mock.patch.dict(os.environ, {"HOME": self.tmp, "APPIMAGE": "/x/SDM.AppImage"}):
             self.win.about.menu_btn.click()
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, ".local/share/applications/sdm-linux.desktop")))
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, ".local/share/applications/opensena.desktop")))
         self.assertEqual(len(msgs), 1)
 
     def test_player(self):
@@ -671,7 +671,7 @@ class TestQtGerman(QtCase):
 
 class TestPromptTexts(unittest.TestCase):
     def test_language_of_text(self):
-        from sdm_linux import prompt_texts as t
+        from opensena import prompt_texts as t
         self.assertEqual(t.text(161, "GM", "en"), "Kanal")
         self.assertEqual(t.text(161, "EN", "de"), "Channel")
         self.assertEqual((t.text(161, "FR", "de"), t.text(161, "FR", "en")), ("Kanal", "Channel"))

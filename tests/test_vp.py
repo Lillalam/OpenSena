@@ -1,7 +1,7 @@
-"""Tests für sdm_linux/vp.py – Sprachansagen-Partition des 30K.
+"""Tests für opensena/vp.py – Sprachansagen-Partition des 30K.
 
 Synthetische Images laufen immer; die Tests an der echten Firmware nur, wenn
-~/.cache/sdm-linux/30K_v3.5-build0.img vorhanden ist. Kein Gerät, kein Flashen.
+~/.cache/opensena/30K_v3.5-build0.img vorhanden ist. Kein Gerät, kein Flashen.
 """
 import math
 import os
@@ -14,10 +14,10 @@ import wave
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sdm_linux import hid30k, vp
+from opensena import hid30k, vp
 
-REAL_IMG = os.path.expanduser("~/.cache/sdm-linux/30K_v3.5-build0.img")
-REAL_V2_IMG = os.path.expanduser("~/.cache/sdm-linux/30K-v4.5.2-build0.img")
+REAL_IMG = os.path.expanduser("~/.cache/opensena/30K_v3.5-build0.img")
+REAL_V2_IMG = os.path.expanduser("~/.cache/opensena/30K-v4.5.2-build0.img")
 
 
 def tone(freq, seconds, amp=3000, rate=vp.RATE):
@@ -230,7 +230,7 @@ class TestRealFirmware(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg fehlt")
     def test_cli_replace_end_to_end(self):
-        from sdm_linux import cli
+        from opensena import cli
         with tempfile.TemporaryDirectory() as td:
             gong = os.path.join(td, "gong.wav")
             with wave.open(gong, "wb") as w:

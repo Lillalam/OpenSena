@@ -247,7 +247,7 @@ MODELS: dict[tuple[int, int], ModelInfo] = {
     for vid, pid, key, name, brand, dfu in (*_RAW_MODELS, *_EXE_MODELS)
 }
 
-#: Modelle, mit denen sdm-linux primär entwickelt/getestet wird (Sena 30K:
+#: Modelle, mit denen opensena primär entwickelt/getestet wird (Sena 30K:
 #: HID-PID 0x3110 laut EXE, 0x3111 laut INF).
 PRIMARY_MODELS: tuple[tuple[int, int], ...] = ((SENA_VID, 0x3110), (SENA_VID, 0x3111))
 
@@ -426,12 +426,12 @@ class DetectedDevice:
         if not self.writable:
             out.append(
                 f"Kein Schreibzugriff auf {self.usbfs_path} – udev-Regel "
-                "udev/60-sdm-linux.rules installieren und Gerät neu einstecken (siehe README)."
+                "udev/60-opensena.rules installieren und Gerät neu einstecken (siehe README)."
             )
         if self.btusb_bound:
             nums = ", ".join(str(n) for n in self.btusb_bound)
             out.append(
-                f"btusb hat Interface(s) {nums} gebunden – sdm-linux löst den Treiber bei Bedarf "
+                f"btusb hat Interface(s) {nums} gebunden – opensena löst den Treiber bei Bedarf "
                 "selbst (detach) und bindet ihn danach wieder an; dauerhaft vermeiden: siehe "
                 "udev-Regel (Abschnitt btusb)."
             )

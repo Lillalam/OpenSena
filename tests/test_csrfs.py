@@ -1,16 +1,16 @@
-"""Tests für sdm_linux/csrfs.py (CSR iFel-Dateisystem) mit synthetischen Daten."""
+"""Tests für opensena/csrfs.py (CSR iFel-Dateisystem) mit synthetischen Daten."""
 
 import os
 import sys
 import unittest
 
 # Projektverzeichnis (Elternverzeichnis von tests/) in den Pfad aufnehmen,
-# damit `from sdm_linux import ...` ohne installiertes Paket funktioniert.
+# damit `from opensena import ...` ohne installiertes Paket funktioniert.
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
-from sdm_linux import csrfs  # noqa: E402
+from opensena import csrfs  # noqa: E402
 
 
 class TestPdp(unittest.TestCase):

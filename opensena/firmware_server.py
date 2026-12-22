@@ -33,16 +33,16 @@ from typing import Callable, Optional
 def default_cache_dir() -> str:
     """Ablage für heruntergeladene Firmware.
 
-    Linux: ``$XDG_CACHE_HOME/sdm-linux`` (Standard ``~/.cache/sdm-linux``),
-    Windows: ``%LOCALAPPDATA%\\sdm-linux\\cache``, macOS: ``~/Library/Caches/sdm-linux``.
+    Linux: ``$XDG_CACHE_HOME/opensena`` (Standard ``~/.cache/opensena``),
+    Windows: ``%LOCALAPPDATA%\\opensena\\cache``, macOS: ``~/Library/Caches/opensena``.
     """
     import sys
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
-        return os.path.join(base, "sdm-linux", "cache")
+        return os.path.join(base, "opensena", "cache")
     if sys.platform == "darwin":
-        return os.path.expanduser("~/Library/Caches/sdm-linux")
-    return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "sdm-linux")
+        return os.path.expanduser("~/Library/Caches/opensena")
+    return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "opensena")
 
 
 DEFAULT_CACHE = default_cache_dir()
@@ -62,7 +62,7 @@ BASE_URLS = (
 )
 
 # Generischer User-Agent: niemals persönliche Daten in Anfragen.
-USER_AGENT = "sdm-linux/0.1 (+https://github.com/local/sdm-linux)"
+USER_AGENT = "opensena/0.1"
 
 DEFAULT_TIMEOUT = 30.0
 
@@ -394,7 +394,7 @@ def _model_from_args(args) -> str:
 
 
 def cli_update_check(args) -> int:
-    """Hook für `sdm-linux update --check`: zeigt die aktuelle Server-Firmware.
+    """Hook für `opensena update --check`: zeigt die aktuelle Server-Firmware.
 
     Lädt nichts herunter und schreibt nichts aufs Gerät.
     """

@@ -51,7 +51,7 @@ jobs:
         run: python tools/build_appimage.py
       - uses: actions/upload-artifact@v4
         with:
-          name: SDM_Linux-AppImage
+          name: OpenSena-AppImage
           path: dist/*
           if-no-files-found: error
 
@@ -72,7 +72,7 @@ jobs:
         run: python tools/build_windows.py
       - uses: actions/upload-artifact@v4
         with:
-          name: SDM_Linux-Windows
+          name: OpenSena-Windows
           path: dist/*
           if-no-files-found: error
 
@@ -94,7 +94,7 @@ jobs:
         run: python tools/build_macos.py
       - uses: actions/upload-artifact@v4
         with:
-          name: SDM_Linux-macOS
+          name: OpenSena-macOS
           path: dist/*
           if-no-files-found: error
 
@@ -111,7 +111,7 @@ jobs:
         with:
           path: dist
           # nicht die DMG: die hängt release-macos an
-          pattern: "SDM_Linux-[AW]*"
+          pattern: "OpenSena-[AW]*"
           merge-multiple: true
       - name: Create or update GitHub release
         env:
@@ -123,7 +123,7 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
             # Auch Betas als normale Version: nur so zeigt GitHub sie als „Latest“ an
-            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md --generate-notes --latest
+            gh release create "$GITHUB_REF_NAME" dist/* --title "OpenSena $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md --generate-notes --latest
           fi
 
   release-macos:
@@ -135,7 +135,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SDM_Linux-macOS
+          name: OpenSena-macOS
           path: dist
       - name: Add macOS files to the release
         env:

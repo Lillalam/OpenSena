@@ -415,7 +415,7 @@ def _open_retry(opener, pid, sleep, tries=OPEN_TRIES):
         except PermissionError as exc:
             raise Hid30kError(
                 f"Keine Rechte für HID-Gerät 0x{pid:04x} ({exc}). "
-                "udev-Regel udev/60-sdm-linux.rules installieren und Gerät neu anstecken.") from exc
+                "udev-Regel udev/60-opensena.rules installieren und Gerät neu anstecken.") from exc
         except (DeviceNotPresent, FileNotFoundError, LookupError) as exc:
             last = exc
         except OSError as exc:
@@ -544,7 +544,7 @@ def run_update(plan: UpdatePlan, opener: Callable[[int], Transport], *,
         raise TransferredUnconfirmed(
             f"Alle Module wurden übertragen, aber das Headset meldet sich danach nicht "
             f"als 0x{plan.model_pid:04x} zurück ({exc}). Gerät aus- und einschalten und "
-            f"mit `sdm-linux info` prüfen.") from exc
+            f"mit `opensena info` prüfen.") from exc
     try:
         hnew = Hid30k(h_new, sleep=sleep)
         try:                                                    # Schritt 21
@@ -777,7 +777,7 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
         raise TransferredUnconfirmed(
             f"Alle Module wurden übertragen, aber das Headset meldet sich danach nicht "
             f"als 0x{plan.model_pid:04x} zurück ({exc}). Gerät aus- und einschalten und "
-            f"mit `sdm-linux list` prüfen.") from exc
+            f"mit `opensena list` prüfen.") from exc
     version = None
     try:
         version = Hid30k(h_new, sleep=sleep, read_timeout=5.0).version()

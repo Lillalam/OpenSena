@@ -1,6 +1,6 @@
 # Third-party notices
 
-SDM Linux's own code is under the [MIT License](../LICENSE). The ready-to-run packages
+OpenSena's own code is under the [MIT License](../LICENSE). The ready-to-run packages
 (Linux AppImage, Windows ZIP, macOS DMG) also contain the following components, each under its own
 license. The license texts are in this folder.
 
@@ -25,8 +25,8 @@ same versions:
 - **AppImage:** run it with `--appimage-extract`, replace the libraries under
   `squashfs-root/usr/python/lib/python3.12/site-packages/PySide6/` and start `squashfs-root/AppRun`.
 - **Windows:** replace the files in the `_internal\PySide6` folder.
-- **macOS:** replace the PySide6/Qt libraries inside `SDM Linux.app/Contents/Frameworks/` and
-  re-sign the app ad hoc (`codesign --force --deep --sign - "SDM Linux.app"`).
+- **macOS:** replace the PySide6/Qt libraries inside `OpenSena.app/Contents/Frameworks/` and
+  re-sign the app ad hoc (`codesign --force --deep --sign - "OpenSena.app"`).
 
 The corresponding source code of Qt 6.12.1 and PySide6/Shiboken6 6.12.1 is available from the
 Qt Project at the links above. If they ever stop being available there, open an issue in this
@@ -34,6 +34,6 @@ repository and we will provide them.
 
 ## Sena firmware
 
-Sena firmware is **not** part of SDM Linux. The app downloads it from Sena's servers for the user's
-own device. "Sena" and "30K" are trademarks of their respective owners; SDM Linux is not affiliated
+Sena firmware is **not** part of OpenSena. The app downloads it from Sena's servers for the user's
+own device. "Sena" and "30K" are trademarks of their respective owners; OpenSena is not affiliated
 with Sena Technologies.

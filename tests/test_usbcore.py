@@ -1,4 +1,4 @@
-"""Tests für sdm_linux.usbcore.
+"""Tests für opensena.usbcore.
 
 Rein lesend: echte Enumeration über libusb, Deskriptoren, sysfs-Abgleich.
 Besteht auch ohne angeschlossenes Sena-Gerät (und ohne Schreibrechte auf
@@ -12,7 +12,7 @@ import pickle
 import time
 import unittest
 
-from sdm_linux import usbcore as u
+from opensena import usbcore as u
 
 try:
     u.get_lib()

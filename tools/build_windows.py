@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baut ``dist/SDM_Linux-<version>-windows-x64.zip`` (PyInstaller, Ordner-Variante).
+"""Baut ``dist/OpenSena-<version>-windows-x64.zip`` (PyInstaller, Ordner-Variante).
 
 Läuft unter Windows (GitHub Actions: windows-latest) oder unter Wine mit
 Windows-Python. Voraussetzungen im benutzten Python:
@@ -23,7 +23,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build", "windows")
 DIST = os.path.join(ROOT, "dist")
-APP = "SDM Linux"
+APP = "OpenSena"
 
 
 def log(msg: str) -> None:
@@ -31,7 +31,7 @@ def log(msg: str) -> None:
 
 
 def version() -> str:
-    with open(os.path.join(ROOT, "sdm_linux", "__init__.py"), encoding="utf-8") as fh:
+    with open(os.path.join(ROOT, "opensena", "__init__.py"), encoding="utf-8") as fh:
         return re.search(r'__version__ = "([^"]+)"', fh.read()).group(1)
 
 
@@ -89,17 +89,17 @@ def build() -> str:
     ver = version()
     shutil.rmtree(BUILD, ignore_errors=True)
     os.makedirs(BUILD)
-    ico = os.path.join(BUILD, "sdm-linux.ico")
+    ico = os.path.join(BUILD, "opensena.ico")
     log("Symbol (ICO)")
-    make_ico(os.path.join(ROOT, "sdm_linux", "data", "sdm-linux.svg"), ico)
+    make_ico(os.path.join(ROOT, "opensena", "data", "opensena.svg"), ico)
     log("PyInstaller")
     sep = os.pathsep
     args = [
-        os.path.join(ROOT, "packaging", "sdm_gui.py"),
+        os.path.join(ROOT, "packaging", "opensena_gui.py"),
         "--name", APP, "--windowed", "--noconfirm", "--clean", "--icon", ico,
-        "--paths", ROOT, "--collect-submodules", "sdm_linux",
-        "--add-data", f"{os.path.join(ROOT, 'sdm_linux', 'data')}{sep}sdm_linux/data",
-        "--add-data", f"{os.path.join(ROOT, 'sdm_linux', 'webgui_page.html')}{sep}sdm_linux",
+        "--paths", ROOT, "--collect-submodules", "opensena",
+        "--add-data", f"{os.path.join(ROOT, 'opensena', 'data')}{sep}opensena/data",
+        "--add-data", f"{os.path.join(ROOT, 'opensena', 'webgui_page.html')}{sep}opensena",
         "--exclude-module", "tkinter", "--exclude-module", "unittest",
         "--distpath", os.path.join(BUILD, "dist"), "--workpath", os.path.join(BUILD, "work"),
         "--specpath", BUILD,
@@ -113,7 +113,7 @@ def build() -> str:
     copy_licenses(appdir)
     log("Selbsttest des Programms")
     result = os.path.join(tempfile.mkdtemp(), "selftest.txt")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", SDM_SELFTEST_OUT=result)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", OPENSENA_SELFTEST_OUT=result)
     code = subprocess.run([exe, "--selftest"], env=env, timeout=120).returncode
     line = open(result, encoding="utf-8").read().strip() if os.path.exists(result) else "(kein Ergebnis)"
     print("   ", line)
@@ -121,7 +121,7 @@ def build() -> str:
         raise SystemExit(f"Selbsttest fehlgeschlagen (Rückgabe {code})")
     log("ZIP packen")
     os.makedirs(DIST, exist_ok=True)
-    out = os.path.join(DIST, f"SDM_Linux-{ver}-windows-x64.zip")
+    out = os.path.join(DIST, f"OpenSena-{ver}-windows-x64.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for dirpath, _dirs, files in os.walk(appdir):
             for f in files:

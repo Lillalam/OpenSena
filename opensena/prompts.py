@@ -364,7 +364,7 @@ def encode_wav_to_prompt(
 
 
 # =============================================================================
-# CLI-Hook: `sdm-linux prompts list|extract|replace` (Sena 30K, vp.bin)
+# CLI-Hook: `opensena prompts list|extract|replace` (Sena 30K, vp.bin)
 # =============================================================================
 def _resolve_prompt_ids(img, ident: str, lang: str | None) -> list[str]:
     """'EN/5', 'all/5', '*/5', '/EN_TARGET/5.prm' oder '5' (mit --lang)."""
@@ -389,7 +389,7 @@ def _resolve_prompt_ids(img, ident: str, lang: str | None) -> list[str]:
 
 
 def cli_prompts(args) -> int:
-    """Hook für `sdm-linux prompts …` – arbeitet auf .img-Container oder vp.bin.
+    """Hook für `opensena prompts …` – arbeitet auf .img-Container oder vp.bin.
 
     Schreibt nur Dateien auf der Platte, nie auf ein Gerät.
     """

@@ -1,6 +1,6 @@
-# sdm-linux – Technik und Kommandozeile
+# opensena – Technik und Kommandozeile
 
-Dieses Dokument beschreibt die Kommandozeile und die Technik hinter SDM Linux.
+Dieses Dokument beschreibt die Kommandozeile und die Technik hinter OpenSena.
 Die Anleitung für die App steht im [README](../README.de.md).
 
 Unterstützt wird das **Sena 30K** (USB `092b:3110`) und das **Sena 30K V2**
@@ -29,47 +29,47 @@ python3 --version
 Direkt aus dem Projektordner starten, ganz ohne Installation:
 
 ```sh
-cd ~/Projekte/sdm-linux
-python3 -m sdm_linux list
+cd ~/Projekte/opensena
+python3 -m opensena list
 ```
 
-Optional als Befehl `sdm-linux` installieren. Arch blockiert `pip install`
+Optional als Befehl `opensena` installieren. Arch blockiert `pip install`
 ins System (PEP 668), deshalb `pipx` oder eine venv verwenden:
 
 ```sh
-pipx install --editable ~/Projekte/sdm-linux
+pipx install --editable ~/Projekte/opensena
 # oder
-python3 -m venv ~/.venvs/sdm && ~/.venvs/sdm/bin/pip install -e ~/Projekte/sdm-linux
+python3 -m venv ~/.venvs/opensena && ~/.venvs/opensena/bin/pip install -e ~/Projekte/opensena
 ```
 
 ## udev-Regel (Zugriff ohne root)
 
 Normale Nutzer dürfen USB-Geräte unter `/dev/bus/usb` nur lesen. Zum Flashen
-und für Einstellungen braucht `sdm-linux` aber Schreibzugriff. Die mitgelieferte
+und für Einstellungen braucht `opensena` aber Schreibzugriff. Die mitgelieferte
 Regel gibt ihn dem lokal angemeldeten Nutzer (`TAG+="uaccess"`), und zwar für
 alle Geräte mit Sena-VID `092b`, für CSR-BlueCore im DFU-Modus (`0a12:ffff`)
 und für HID-Knoten von Sena:
 
 ```sh
-sudo install -m 0644 udev/60-sdm-linux.rules /etc/udev/rules.d/
+sudo install -m 0644 udev/60-opensena.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-Danach das Headset einmal ab- und wieder anstecken. `sdm-linux info` zeigt
+Danach das Headset einmal ab- und wieder anstecken. `opensena info` zeigt
 unter „Zugriff“, ob es geklappt hat.
 
 ### btusb und Bluetooth-Interfaces
 
 CSR-BlueCore-Geräte melden sich am USB oft als Bluetooth-Controller (Klasse
 `e0/01/01`). Dann bindet der Kernel automatisch `btusb`, und das Headset
-erscheint z. B. als `hci1`. `sdm-linux list` zeigt das in der Spalte
-„Treiber“. Für einen Vorgang löst `sdm-linux` den Treiber kurz vom Gerät
+erscheint z. B. als `hci1`. `opensena list` zeigt das in der Spalte
+„Treiber“. Für einen Vorgang löst `opensena` den Treiber kurz vom Gerät
 (libusb detach) und bindet ihn danach wieder an. Das klappt mit der
 uaccess-Regel auch ohne root.
 
 Soll `btusb` Sena-Geräte gar nicht erst übernehmen, kommentiere in
-`udev/60-sdm-linux.rules` die markierte `ACTION=="bind"`-Regel ein. Sie trennt
+`udev/60-opensena.rules` die markierte `ACTION=="bind"`-Regel ein. Sie trennt
 `btusb` nur von Interfaces mit Sena-VID. **Bitte nicht `blacklist btusb`
 verwenden:** Das schaltet auch den eingebauten Bluetooth-Adapter des Rechners
 ab.
@@ -77,8 +77,8 @@ ab.
 ## Oberfläche
 
 ```sh
-python3 -m sdm_linux gui                    # öffnet die Oberfläche
-python3 -m sdm_linux gui --install-desktop  # Eintrag „SDM Linux“ im Anwendungsmenü
+python3 -m opensena gui                    # öffnet die Oberfläche
+python3 -m opensena gui --install-desktop  # Eintrag „OpenSena“ im Anwendungsmenü
 ```
 
 Die Oberfläche braucht **keine Zusatzpakete**: nur Python 3 und irgendeinen Browser.
@@ -95,25 +95,25 @@ Für MP3/OGG/FLAC usw. wird `ffmpeg` benutzt, falls vorhanden; ohne ffmpeg gehen
 ## Nutzung (Kommandozeile)
 
 ```sh
-sdm-linux list                 # angeschlossene Sena-Geräte (ausführlich)
-sdm-linux list --all           # alle USB-Geräte (kurz; mit -v ausführlich)
-sdm-linux list --json          # maschinenlesbar
-sdm-linux info [-d GERÄT]      # Details: Deskriptoren, Treiber, Rechte, DFU-Kandidaten
+opensena list                 # angeschlossene Sena-Geräte (ausführlich)
+opensena list --all           # alle USB-Geräte (kurz; mit -v ausführlich)
+opensena list --json          # maschinenlesbar
+opensena info [-d GERÄT]      # Details: Deskriptoren, Treiber, Rechte, DFU-Kandidaten
 
-sdm-linux settings get [-d GERÄT] [SCHLÜSSEL …] [--all]
-sdm-linux settings set [-d GERÄT] SCHLÜSSEL WERT [--dry-run] [--yes]
+opensena settings get [-d GERÄT] [SCHLÜSSEL …] [--all]
+opensena settings set [-d GERÄT] SCHLÜSSEL WERT [--dry-run] [--yes]
 
-sdm-linux update --check       # gibt es neuere Firmware?
-sdm-linux update --dry-run     # nur planen, nichts flashen
-sdm-linux update [--file FIRMWARE.dfu] [--yes]
+opensena update --check       # gibt es neuere Firmware?
+opensena update --dry-run     # nur planen, nichts flashen
+opensena update [--file FIRMWARE.dfu] [--yes]
 
-sdm-linux fw info DATEI
-sdm-linux fw extract DATEI ZIELORDNER
-sdm-linux fw rebuild ORDNER AUSGABE [--base ORIGINAL.dfu]
+opensena fw info DATEI
+opensena fw extract DATEI ZIELORDNER
+opensena fw rebuild ORDNER AUSGABE [--base ORIGINAL.dfu]
 
-sdm-linux prompts list FIRMWARE
-sdm-linux prompts extract FIRMWARE ZIELORDNER
-sdm-linux prompts replace FIRMWARE AUSGABE --set ID=sound.wav [--set …]
+opensena prompts list FIRMWARE
+opensena prompts extract FIRMWARE ZIELORDNER
+opensena prompts replace FIRMWARE AUSGABE --set ID=sound.wav [--set …]
 ```
 
 `-d/--device` versteht: `092b:3111` (VID:PID), `1:7` (Bus:Adresse, dezimal),
@@ -149,9 +149,9 @@ unter Umständen nicht mehr. Deshalb:
    Modells.
 6. Bricht ein Update ab: Ruhe bewahren, das Gerät **nicht** wiederholt aus-
    und einschalten. Viele CSR-Geräte melden sich danach im DFU-Modus (z. B.
-   `092b:ffff` oder `0a12:ffff`; `sdm-linux list` zeigt „Modus:
+   `092b:ffff` oder `0a12:ffff`; `opensena list` zeigt „Modus:
    DFU/Bootloader“). Dann lässt sich die Original-Firmware mit
-   `sdm-linux update --file …` erneut aufspielen.
+   `opensena update --file …` erneut aufspielen.
 7. Nur ein Programm gleichzeitig: die Windows-App (auch unter Wine), `bluetoothd`-
    Tools oder andere USB-Programme dürfen nicht parallel auf das Gerät zugreifen.
 
@@ -170,19 +170,19 @@ python3 tools/gen_devices.py [INF] --write   # Modelltabelle aus der Treiber-INF
 
 | Datei | Inhalt |
 | --- | --- |
-| `sdm_linux/usbcore.py` | ctypes-Bindung an libusb-1.0: Kontext, Geräte, Deskriptoren, Transfers, Kernel-Treiber, Warten auf Re-Enumeration |
-| `sdm_linux/hidraw.py` | HID über `/dev/hidraw*` (für HID-basierte Modelle) |
-| `sdm_linux/devices.py` | Modelltabelle (generiert) und Geräteerkennung |
-| `sdm_linux/cli.py` | Kommandozeile; lädt Protokollmodule erst bei Bedarf |
-| `sdm_linux/bccmd.py` | BCCMD/PS-Keys (Einstellungen) |
-| `sdm_linux/dfu.py`, `dfufile.py` | CSR-USB-DFU und DFU-Dateiformat |
-| `sdm_linux/csrfs.py`, `prompts.py` | Firmware-Dateisystem und Sprachansagen |
-| `sdm_linux/firmware_server.py` | Firmware-Download von Sena |
-| `udev/60-sdm-linux.rules` | Zugriff ohne root, Hinweise zu btusb |
+| `opensena/usbcore.py` | ctypes-Bindung an libusb-1.0: Kontext, Geräte, Deskriptoren, Transfers, Kernel-Treiber, Warten auf Re-Enumeration |
+| `opensena/hidraw.py` | HID über `/dev/hidraw*` (für HID-basierte Modelle) |
+| `opensena/devices.py` | Modelltabelle (generiert) und Geräteerkennung |
+| `opensena/cli.py` | Kommandozeile; lädt Protokollmodule erst bei Bedarf |
+| `opensena/bccmd.py` | BCCMD/PS-Keys (Einstellungen) |
+| `opensena/dfu.py`, `dfufile.py` | CSR-USB-DFU und DFU-Dateiformat |
+| `opensena/csrfs.py`, `prompts.py` | Firmware-Dateisystem und Sprachansagen |
+| `opensena/firmware_server.py` | Firmware-Download von Sena |
+| `udev/60-opensena.rules` | Zugriff ohne root, Hinweise zu btusb |
 
 Die Protokollmodule bindet `cli.py` über einen kleinen Hook-Vertrag an
 (`cli_settings_get(args)`, `cli_update(args)` …). Die Tabelle dazu steht in
-der Moduldoku von `sdm_linux/cli.py`.
+der Moduldoku von `opensena/cli.py`.
 
 ## Rechtliches
 

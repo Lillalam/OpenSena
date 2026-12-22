@@ -52,7 +52,7 @@ def _resolve_firmware(args, model: str) -> tuple[str, Optional[fs.FirmwareEntry]
 
 
 def cli_update(args) -> int:
-    """Hook für `sdm-linux update`."""
+    """Hook für `opensena update`."""
     model = fs._model_from_args(args)
     pid = _MODEL_PID.get(model)
     if pid is None:

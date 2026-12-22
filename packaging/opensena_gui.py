@@ -1,11 +1,11 @@
 """Startdatei des Windows- und Mac-Programms (PyInstaller): öffnet das Qt-Fenster.
 
 Optionen: --lang en|de, --selftest (Fenster bauen, kurz laufen, beenden;
-Ergebnis zusätzlich in die Datei aus SDM_SELFTEST_OUT, da ohne Konsole).
+Ergebnis zusätzlich in die Datei aus OPENSENA_SELFTEST_OUT, da ohne Konsole).
 """
 import sys
 
-from sdm_linux.qtapp import main
+from opensena.qtapp import main
 
 if __name__ == "__main__":
     args = sys.argv[1:]

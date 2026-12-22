@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Baut ``dist/SDM_Linux-<version>-x86_64.AppImage``.
+"""Baut ``dist/OpenSena-<version>-x86_64.AppImage``.
 
 Inhalt: portables CPython (python-build-standalone), PySide6-Essentials (auf das
-Nötige gekürzt) und das Paket ``sdm_linux``. Alle heruntergeladenen Bauteile
+Nötige gekürzt) und das Paket ``opensena``. Alle heruntergeladenen Bauteile
 haben feste Versionen und werden per SHA-256 geprüft (PyPI-Pakete prüft pip).
 
     python3 tools/build_appimage.py            # baut und testet
@@ -28,7 +28,7 @@ BUILD = os.path.join(ROOT, "build")
 DOWNLOADS = os.path.join(BUILD, "downloads")
 APPDIR = os.path.join(BUILD, "AppDir")
 DIST = os.path.join(ROOT, "dist")
-UA = "sdm-linux-build"
+UA = "opensena-build"
 
 # --- feste Versionen (beim Aktualisieren Prüfsumme mit ändern) ---------------------
 PYTHON = ("https://github.com/astral-sh/python-build-standalone/releases/download/20261215/"
@@ -175,34 +175,34 @@ def slim_python(py: str) -> None:
 
 
 APPRUN = """#!/bin/sh
-# Start von SDM Linux aus dem AppImage. Ohne Argumente: Oberfläche; sonst Kommandozeile.
+# Start von OpenSena aus dem AppImage. Ohne Argumente: Oberfläche; sonst Kommandozeile.
 HERE="$(dirname "$(readlink -f "$0")")"
 unset PYTHONHOME PYTHONPATH PYTHONSTARTUP
 export PYTHONDONTWRITEBYTECODE=1
 [ $# -eq 0 ] && set -- gui
-exec "$HERE/usr/python/bin/python3" -I -m sdm_linux "$@"
+exec "$HERE/usr/python/bin/python3" -I -m opensena "$@"
 """
 
 DESKTOP = """[Desktop Entry]
 Type=Application
-Name=SDM Linux
+Name=OpenSena
 GenericName=Headset Manager
 GenericName[de]=Headset-Manager
 Comment=Firmware and voice prompts for Sena 30K headsets (unofficial)
 Comment[de]=Firmware und Sprachansagen für Sena-30K-Headsets (inoffiziell)
-Exec=sdm-linux gui
-Icon=sdm-linux
+Exec=opensena gui
+Icon=opensena
 Terminal=false
 Categories=Utility;
 Keywords=Sena;30K;Headset;Firmware;Bluetooth;Voice;Prompts;
 StartupNotify=true
-StartupWMClass=sdm-linux
+StartupWMClass=opensena
 X-AppImage-Version={version}
 """
 
 
 def version() -> str:
-    text = open(os.path.join(ROOT, "sdm_linux", "__init__.py"), encoding="utf-8").read()
+    text = open(os.path.join(ROOT, "opensena", "__init__.py"), encoding="utf-8").read()
     return re.search(r'__version__ = "([^"]+)"', text).group(1)
 
 
@@ -221,8 +221,8 @@ def build(keep: bool) -> str:
     run(pybin, "-m", "pip", "install", "--quiet", "--no-compile", "--disable-pip-version-check",
         "--only-binary=:all:", f"PySide6-Essentials=={PYSIDE}", f"shiboken6=={PYSIDE}")
     site = os.path.join(py, "lib", "python3.12", "site-packages")
-    log("SDM Linux hineinkopieren")
-    shutil.copytree(os.path.join(ROOT, "sdm_linux"), os.path.join(site, "sdm_linux"),
+    log("OpenSena hineinkopieren")
+    shutil.copytree(os.path.join(ROOT, "opensena"), os.path.join(site, "opensena"),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     log("Qt und Python verkleinern")
     prune_qt(site)
@@ -231,15 +231,15 @@ def build(keep: bool) -> str:
     with open(os.path.join(APPDIR, "AppRun"), "w") as fh:
         fh.write(APPRUN)
     os.chmod(os.path.join(APPDIR, "AppRun"), 0o755)
-    with open(os.path.join(APPDIR, "sdm-linux.desktop"), "w") as fh:
+    with open(os.path.join(APPDIR, "opensena.desktop"), "w") as fh:
         fh.write(DESKTOP.format(version=ver))
-    icon = os.path.join(ROOT, "sdm_linux", "data", "sdm-linux.svg")
-    shutil.copyfile(icon, os.path.join(APPDIR, "sdm-linux.svg"))
+    icon = os.path.join(ROOT, "opensena", "data", "opensena.svg")
+    shutil.copyfile(icon, os.path.join(APPDIR, "opensena.svg"))
     shutil.copyfile(icon, os.path.join(APPDIR, ".DirIcon"))
     ico_dir = os.path.join(usr, "share", "icons", "hicolor", "scalable", "apps")
     os.makedirs(ico_dir)
-    shutil.copyfile(icon, os.path.join(ico_dir, "sdm-linux.svg"))
-    lic = os.path.join(usr, "share", "doc", "sdm-linux")
+    shutil.copyfile(icon, os.path.join(ico_dir, "opensena.svg"))
+    lic = os.path.join(usr, "share", "doc", "opensena")
     os.makedirs(lic)
     for f in ("LICENSE", "README.md"):
         if os.path.exists(os.path.join(ROOT, f)):
@@ -254,7 +254,7 @@ def build(keep: bool) -> str:
     run(os.path.join(APPDIR, "AppRun"), "gui", "--selftest", env=env)
     log("AppImage packen")
     os.makedirs(DIST, exist_ok=True)
-    out = os.path.join(DIST, f"SDM_Linux-{ver}-x86_64.AppImage")
+    out = os.path.join(DIST, f"OpenSena-{ver}-x86_64.AppImage")
     os.chmod(tool, 0o755)
     tenv = dict(os.environ, ARCH="x86_64", APPIMAGE_EXTRACT_AND_RUN="1", VERSION=ver)
     run(tool, "--no-appstream", "--runtime-file", runtime, APPDIR, out, env=tenv)

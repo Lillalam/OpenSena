@@ -1,4 +1,4 @@
-"""Tests für sdm_linux/firmware_server.py – Index-Parser und Versionsvergleich.
+"""Tests für opensena/firmware_server.py – Index-Parser und Versionsvergleich.
 
 Offline: nutzt die Kopie des echten `Firmware`-Index vom 2026-12-21
 (research/Firmware.index.2026-12-21.txt). Kein Netz, kein Download.
@@ -11,7 +11,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from sdm_linux import firmware_server as fs
+from opensena import firmware_server as fs
 
 INDEX = os.path.join(ROOT, "research", "Firmware.index.2026-12-21.txt")
 

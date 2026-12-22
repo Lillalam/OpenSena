@@ -1,10 +1,10 @@
-# SDM Linux – Sena Device Manager für Linux (inoffiziell)
+# OpenSena – Sena Device Manager für Linux (inoffiziell)
 
 **Eigene Sprachansagen für das Sena 30K – und endlich ein Sena Device Manager für Linux.**
 
 - 🎙️ **Eigene Ansagen:** die gesprochenen Ansagen des Headsets durch beliebige Sounds ersetzen –
   deine eigene Stimme, einen Soundeffekt, eine andere Sprache.
-- 🐧 **Für Linux gemacht:** Senas eigenen Device Manager gibt es nur für Windows und macOS. SDM Linux
+- 🐧 **Für Linux gemacht:** Senas eigenen Device Manager gibt es nur für Windows und macOS. OpenSena
   ist eine echte Linux-App (AppImage) – und läuft auch unter **Windows und macOS**.
 - ⬇️ **Neueste Firmware direkt von Sena**, vor der Benutzung geprüft.
 
@@ -13,14 +13,14 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
 Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad-Headset Sena 30K und
 30K V2, für Arch, CachyOS, Ubuntu, Debian, Fedora, Mint und andere.
 
-![SDM Linux – Sprachansagen](docs/screenshots/prompts-de.png)
+![OpenSena – Sprachansagen](docs/screenshots/prompts-de.png)
 
 > [!WARNING]
 > **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.1) getestet, die Windows- und
 > Mac-Version noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
 
 > [!IMPORTANT]
-> SDM Linux ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
+> OpenSena ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
 > **Ansagen aufs Headset aufspielen geht unter Linux mit dem Sena 30K V2** – auf eigene Gefahr, bisher an
 > einem Headset getestet. Bricht die Übertragung ab, können Ansagen fehlen, bis du sie wiederholst.
 > Die Haupt-Firmware wird nie geschrieben; für Firmware-Updates bitte das Programm von Sena nehmen.
@@ -74,9 +74,9 @@ Die Datei für dein System von der [Release-Seite](../../releases) laden (derzei
 
 | System | Datei | Starten |
 |---|---|---|
-| **Linux** (x86_64, Distributionen ab 2022) | `SDM_Linux-…-x86_64.AppImage` | ausführbar machen, doppelklicken |
-| **Windows** 10/11 (64 Bit) | `SDM_Linux-…-windows-x64.zip` | entpacken, `SDM Linux.exe` starten |
-| **macOS** (Apple-Chip, M1 und neuer) | `SDM_Linux-…-macos-arm64.dmg` | öffnen, App in *Programme* ziehen |
+| **Linux** (x86_64, Distributionen ab 2022) | `OpenSena-…-x86_64.AppImage` | ausführbar machen, doppelklicken |
+| **Windows** 10/11 (64 Bit) | `OpenSena-…-windows-x64.zip` | entpacken, `OpenSena.exe` starten |
+| **macOS** (Apple-Chip, M1 und neuer) | `OpenSena-…-macos-arm64.dmg` | öffnen, App in *Programme* ziehen |
 
 Für MP3/OGG/FLAC braucht es **ffmpeg** (Linux: Paketverwaltung, Windows: `winget install ffmpeg`,
 macOS: `brew install ffmpeg`). Ohne ffmpeg gehen WAV-Dateien.
@@ -84,15 +84,15 @@ macOS: `brew install ffmpeg`). Ohne ffmpeg gehen WAV-Dateien.
 ### Linux
 
 ```bash
-chmod +x SDM_Linux-*-x86_64.AppImage
-./SDM_Linux-*-x86_64.AppImage
+chmod +x OpenSena-*-x86_64.AppImage
+./OpenSena-*-x86_64.AppImage
 ```
 Oder Rechtsklick → *Eigenschaften* → *Als Programm ausführen erlauben*. Auf der Seite **Info**
 legt *Ins Anwendungsmenü eintragen* einen Menüeintrag an. Braucht glibc 2.34 oder neuer
 (Ubuntu 22.04, Debian 12, Fedora 36, Linux Mint 21, Arch/Manjaro/CachyOS, openSUSE Tumbleweed …).
 
 Damit die App mit einem angeschlossenen Headset sprechen kann, fragt sie einmal nach deinem
-Passwort und richtet eine kleine USB-Regel ein (`/etc/udev/rules.d/60-sdm-linux.rules`) – Knopf
+Passwort und richtet eine kleine USB-Regel ein (`/etc/udev/rules.d/60-opensena.rules`) – Knopf
 **Zugriff erlauben …** auf der Startseite.
 
 <details>
@@ -105,7 +105,7 @@ Passwort und richtet eine kleine USB-Regel ein (`/etc/udev/rules.d/60-sdm-linux.
 
 ### Windows
 
-Entpacken und **`SDM Linux.exe`** starten – ohne Installation.
+Entpacken und **`OpenSena.exe`** starten – ohne Installation.
 
 > [!NOTE]
 > Das Programm ist **nicht signiert**. Windows SmartScreen warnt beim ersten Start:
@@ -113,7 +113,7 @@ Entpacken und **`SDM Linux.exe`** starten – ohne Installation.
 
 ### macOS
 
-Die `.dmg` öffnen und **SDM Linux** in *Programme* ziehen.
+Die `.dmg` öffnen und **OpenSena** in *Programme* ziehen.
 
 > [!NOTE]
 > Die App ist **nicht bei Apple notarisiert**. macOS blockiert sie beim ersten Start:
@@ -125,12 +125,12 @@ Die `.dmg` öffnen und **SDM Linux** in *Programme* ziehen.
 Im Linux-AppImage steckt auch das Kommandozeilenwerkzeug:
 
 ```bash
-./SDM_Linux-*-x86_64.AppImage --help
-./SDM_Linux-*-x86_64.AppImage update --check --model 30KV2      # neueste Version bei Sena
-./SDM_Linux-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang GM
-./SDM_Linux-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img ansagen/ --lang GM
+./OpenSena-*-x86_64.AppImage --help
+./OpenSena-*-x86_64.AppImage update --check --model 30KV2      # neueste Version bei Sena
+./OpenSena-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang GM
+./OpenSena-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img ansagen/ --lang GM
 #   … ansagen/GM/*.wav bearbeiten …
-./SDM_Linux-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img ansagen/ meine-firmware.img --trim
+./OpenSena-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img ansagen/ meine-firmware.img --trim
 ```
 
 Details: [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
@@ -153,7 +153,7 @@ Siehe [README (englisch)](README.md#building-from-source).
 
 ## Rechtliches
 
-SDM Linux ist ein unabhängiges Projekt und steht in keiner Verbindung zu Sena Technologies.
+OpenSena ist ein unabhängiges Projekt und steht in keiner Verbindung zu Sena Technologies.
 „Sena“ und „30K“ sind Marken ihrer Inhaber. Die Sena-Firmware ist urheberrechtlich geschützt
 und **nicht** enthalten: Die App lädt sie für dein eigenes Gerät von Senas Servern. Firmware-
 Dateien bitte nicht weitergeben, auch nicht verändert.

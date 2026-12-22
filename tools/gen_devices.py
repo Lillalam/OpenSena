@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt die Modelltabelle in ``sdm_linux/devices.py`` aus der Treiber-INF
+"""Erzeugt die Modelltabelle in ``opensena/devices.py`` aus der Treiber-INF
 des Windows-Programms "Sena Bluetooth Device Manager"
 (``SenaBluetoothDeviceUSB.inf``).
 
@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEVICES_PY = ROOT / "sdm_linux" / "devices.py"
+DEVICES_PY = ROOT / "opensena" / "devices.py"
 BEGIN_MARKER = "# BEGIN GENERATED MODEL TABLE"
 END_MARKER = "# END GENERATED MODEL TABLE"
 

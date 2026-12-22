@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SDM Linux</title>
+<title>OpenSena</title>
 <style>
 :root {
   --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f0f2f5; --border: #dfe3e8;
@@ -118,7 +118,7 @@ footer.dock .bar-inner { padding: 12px 20px; }
 
 <header>
   <div class="bar-inner">
-    <div class="brand"><svg width="24" height="24"><use href="#i-head"/></svg><span>SDM Linux</span></div>
+    <div class="brand"><svg width="24" height="24"><use href="#i-head"/></svg><span>OpenSena</span></div>
     <nav role="tablist">
       <button role="tab" data-tab="device" aria-selected="true">Gerät</button>
       <button role="tab" data-tab="firmware" aria-selected="false">Firmware</button>
@@ -235,8 +235,8 @@ footer.dock .bar-inner { padding: 12px 20px; }
 <script>
 "use strict";
 const qs = new URLSearchParams(location.search);
-const TOKEN = qs.get("t") || sessionStorage.getItem("sdmToken") || "";
-if (qs.get("t")) { sessionStorage.setItem("sdmToken", TOKEN); history.replaceState(null, "", "/"); }
+const TOKEN = qs.get("t") || sessionStorage.getItem("openSenaToken") || "";
+if (qs.get("t")) { sessionStorage.setItem("openSenaToken", TOKEN); history.replaceState(null, "", "/"); }
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -256,7 +256,7 @@ function toast(msg, err = false) {
 }
 
 async function api(path, opts = {}) {
-  const headers = Object.assign({"X-SDM-Token": TOKEN}, opts.headers || {});
+  const headers = Object.assign({"X-OpenSena-Token": TOKEN}, opts.headers || {});
   let body = opts.body;
   if (opts.json !== undefined) { body = JSON.stringify(opts.json); headers["Content-Type"] = "application/json"; }
   const r = await fetch("/api/" + path, {method: opts.method || (body ? "POST" : "GET"), headers, body});
@@ -513,7 +513,7 @@ async function saveBlob(path, fallback) {
   const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: name});
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  return {name, report: r.headers.get("X-SDM-Report")};
+  return {name, report: r.headers.get("X-OpenSena-Report")};
 }
 $("#build").onclick = async () => {
   const b = $("#build"); b.disabled = true;
@@ -529,14 +529,14 @@ $("#reset-all").onclick = async () => { try { await api("undo", {json: {all: tru
 
 $("#quit").onclick = async () => {
   try { await api("quit", {method: "POST", json: {}}); } catch {}
-  document.body.innerHTML = `<main><div class="card empty"><h2>SDM Linux ist beendet</h2><p class="muted">Das Fenster kann geschlossen werden.</p></div></main>`;
+  document.body.innerHTML = `<main><div class="card empty"><h2>OpenSena ist beendet</h2><p class="muted">Das Fenster kann geschlossen werden.</p></div></main>`;
   setTimeout(() => window.close(), 300);
 };
 
 // ---------------------------------------------------------------- Start
 setInterval(() => api("ping").catch(() => {}), 20000);
 (async () => {
-  if (!TOKEN) { document.body.innerHTML = `<main><div class="card empty"><h2>Zugangs-Token fehlt</h2><p class="muted">Bitte die Oberfläche mit <code>sdm-linux gui</code> starten.</p></div></main>`; return; }
+  if (!TOKEN) { document.body.innerHTML = `<main><div class="card empty"><h2>Zugangs-Token fehlt</h2><p class="muted">Bitte die Oberfläche mit <code>opensena gui</code> starten.</p></div></main>`; return; }
   try { await refreshState(); } catch (err) { toast(err.message, true); return; }
   loadDevices();
   if (S.state.firmware) showTab("device");

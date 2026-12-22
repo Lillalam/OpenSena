@@ -1,4 +1,4 @@
-"""Tests für sdm_linux.devices, tools/gen_devices.py und sdm_linux.hidraw.
+"""Tests für opensena.devices, tools/gen_devices.py und opensena.hidraw.
 
 Besteht ohne angeschlossenes Sena-Gerät.  Der Abgleich Tabelle ↔ INF läuft
 nur, wenn die INF der Windows-App gefunden wird (``$SDM_INF`` oder
@@ -15,8 +15,8 @@ from pathlib import Path
 if not sys.platform.startswith("linux"):
     raise unittest.SkipTest("Geräteerkennung über sysfs/hidraw gibt es nur unter Linux")
 
-from sdm_linux import devices as d  # noqa: E402
-from sdm_linux import hidraw  # noqa: E402
+from opensena import devices as d  # noqa: E402
+from opensena import hidraw  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 

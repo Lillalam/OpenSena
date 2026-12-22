@@ -3,14 +3,14 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sdm-linux"
+name = "opensena"
 version = "0.1.0b3"
 description = "Unofficial companion app for Sena 30K headsets: custom voice prompts, latest firmware from Sena (Linux, Windows, macOS)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 license-files = ["LICENSE"]
-authors = [{ name = "sdm-linux contributors" }]
+authors = [{ name = "opensena contributors" }]
 keywords = ["sena", "bluetooth", "headset", "csr", "bluecore", "dfu", "bccmd", "libusb"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -31,16 +31,16 @@ dependencies = []
 gui = ["PySide6-Essentials>=6.5"]
 
 [project.scripts]
-sdm-linux = "sdm_linux.cli:main"
+opensena = "opensena.cli:main"
 
 [project.gui-scripts]
-sdm-linux-gui = "sdm_linux.qtapp:main"
+opensena-gui = "opensena.qtapp:main"
 
 [tool.setuptools]
-packages = ["sdm_linux"]
+packages = ["opensena"]
 
 [tool.setuptools.package-data]
-sdm_linux = ["*.html", "data/*"]
+opensena = ["*.html", "data/*"]
 
 [tool.setuptools.data-files]
-"share/sdm-linux/udev" = ["udev/60-sdm-linux.rules"]
+"share/opensena/udev" = ["udev/60-opensena.rules"]
