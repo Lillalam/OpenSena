@@ -768,6 +768,18 @@ class TestInstallAndSpaceUi(QtCase):
         return d
 
     def test_window_keeps_its_size(self):
+        self.check_window_size()
+
+    def test_window_keeps_its_size_with_wide_font(self):
+        """Andere Systeme haben breitere Schriften (z. B. DejaVu Sans statt Noto Sans)."""
+        old = self.qapp.font()
+        big = self.qapp.font()
+        big.setPointSizeF(old.pointSizeF() * 1.12)
+        self.qapp.setFont(big)
+        self.addCleanup(self.qapp.setFont, old)
+        self.check_window_size()
+
+    def check_window_size(self):
         """Wächst die Mindestgröße durch Inhalte über den Bildschirm, wirft KWin das Fenster aus dem Vollbild."""
         for lang in ("de", "en"):
             i18n.set_language(lang)

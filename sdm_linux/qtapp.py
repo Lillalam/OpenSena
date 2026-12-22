@@ -903,10 +903,15 @@ class PromptsPage(QWidget):
         # Zwei Zeilen und feste Mindestbreiten: sonst schneidet Qt die Beschriftungen ab
         top, foot = QHBoxLayout(), QHBoxLayout()
         top.addWidget(self.changed, 1)
-        top.addWidget(self.space_lbl)
-        top.addWidget(self.reset_btn)
-        for w in (self.export_btn, self.import_btn, None, self.save_btn, self.install_btn):
-            foot.addWidget(w) if w else foot.addStretch(1)
+        top.addWidget(self.export_btn)
+        top.addWidget(self.import_btn)
+        # Platz fest reservieren, damit das Fenster beim Erscheinen des Textes nicht breiter wird
+        self.space_lbl.ensurePolished()
+        self.space_lbl.setMinimumWidth(
+            self.space_lbl.fontMetrics().horizontalAdvance(_("{s} seconds free", s=8888)) + 8)
+        foot.addWidget(self.space_lbl, 1)
+        for w in (self.reset_btn, self.save_btn, self.install_btn):
+            foot.addWidget(w)
         for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn, self.install_btn,
                   self.space_btn):
             w.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
