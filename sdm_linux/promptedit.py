@@ -32,6 +32,9 @@ class Replacement:
     seconds: float
     trimmed: bool
     gain_db: float
+    full: list = field(default_factory=list, repr=False)   # ungekürzt (höchstens MAX_PROMPT), Pegel angepasst
+    trim: bool = True                                      # darf bei Platzmangel gekürzt werden
+    all_languages: bool = False
 
     def to_dict(self) -> dict:
         return {"lang": self.lang, "num": self.num, "source": self.source_name,
@@ -187,16 +190,33 @@ class PromptSession:
         own = sorted(set(langs) & self.own_sound_langs())
         if own:
             raise EditError(_("There are own sounds for {lang}. Reset them first.", lang=", ".join(own)))
-        if langs:
-            free = self.free_seconds(langs)
-        else:                                             # zurück zu „jede Ansage an ihrem Platz“
-            for rep in self.replacements.values():
-                if len(rep.data) > min(self.img.capacity(t) for t in rep.targets):
-                    raise EditError(_("Prompt {lang}/{num} is longer than the original and needs the "
-                                      "extra space. Reset it first.", lang=rep.lang, num=rep.num))
-            free = 0.0
-        self.give_up = langs
-        return free
+        before = self.give_up, self.replacements
+        self.give_up, self.replacements = langs, {}
+        try:
+            for rep in before[1].values():                # der Reihe nach mit dem neuen Platz einsetzen
+                self._refit(rep)
+            return self.free_seconds() if langs else 0.0
+        except EditError:
+            self.give_up, self.replacements = before
+            raise
+
+    def _refit(self, rep: Replacement) -> None:
+        """Ersetzung nach geändertem Platz neu einsetzen: Gekürztes wird wieder so lang wie möglich."""
+        targets = self.targets_for(rep.lang, rep.num, all_languages=rep.all_languages)
+        cap = self._capacity(targets)
+        data, trimmed = rep.data, rep.trimmed
+        if rep.trimmed or len(data) > cap:
+            if not rep.trim:
+                raise EditError(_("Prompt {lang}/{num} is longer than the original and needs the "
+                                  "extra space. Reset it first.", lang=rep.lang, num=rep.num))
+            data, trimmed = self._encode(rep.full, cap, True)
+        self.replacements[(rep.lang, rep.num)] = dataclasses.replace(
+            rep, targets=targets, data=data, seconds=len(data) * 2 / vp.RATE, trimmed=trimmed)
+
+    @staticmethod
+    def _encode(samples: list[int], cap: int, trim: bool) -> tuple[bytes, bool]:
+        trimmed = trim and len(samples) > cap * 2
+        return vp.encode_prompt(vp.fit_to(samples, cap) if trimmed else samples), trimmed
 
     def _capacity(self, targets: list[str]) -> int:
         """Bytes, die eine neue Ansage an diesen Stellen höchstens haben darf."""
@@ -205,7 +225,10 @@ class PromptSession:
         new = {t: d for t, d in self._new_data().items() if t not in targets}
         # so tun, als wären die Ziele schon winzig: der Rest steht der neuen Ansage zu
         new.update({t: b"\0\0" for t in targets})
-        free = self.img.rearrange(new, give_up=self.give_up, base=self.base_lang, dry_run=True)["free"]
+        try:
+            free = self.img.rearrange(new, give_up=self.give_up, base=self.base_lang, dry_run=True)["free"]
+        except vp.VpError as exc:
+            raise EditError(str(exc)) from exc
         return min(vp.MAX_PROMPT, free // vp.ALIGN * vp.ALIGN)
 
     # --- Audio -----------------------------------------------------------------
@@ -251,18 +274,15 @@ class PromptSession:
         else:
             samples = vp.match_level(samples, self.original_samples(lang, num), gain_db=gain_db)
         cap = self._capacity(targets)
-        trimmed = False
-        if trim and len(samples) > cap * 2:
-            samples = vp.fit_to(samples, cap)
-            trimmed = True
-        data = vp.encode_prompt(samples)
+        data, trimmed = self._encode(samples, cap, trim)
         if len(data) > cap:
             raise EditError(_(
                 "The new sound is {new} s long, but there is only room for {cap} s. "
-                "Turn on “Shorten sounds that are too long” or choose a shorter sound.",
+                "Make room with “Space for longer sounds …”, turn on “Shorten sounds that are too long” "
+                "or choose a shorter sound.",
                 new=f"{len(data) * 2 / vp.RATE:.2f}", cap=f"{cap * 2 / vp.RATE:.2f}"))
         rep = Replacement(lang.upper(), num, source_name, targets, data,
-                          len(data) * 2 / vp.RATE, trimmed, gain_db)
+                          len(data) * 2 / vp.RATE, trimmed, gain_db, samples, trim, all_languages)
         before = dict(self.replacements)
         self.replacements.pop((rep.lang, num), None)    # neu ans Ende
         self.replacements[(rep.lang, num)] = rep

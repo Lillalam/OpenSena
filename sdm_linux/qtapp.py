@@ -702,6 +702,17 @@ class InstallDialog(QDialog):
             _("All prompts are replaced: sounds you installed earlier are only kept if they are in this file."),
             _("At your own risk: this is not an official Sena tool.")]), wordWrap=True)
         lay.addWidget(self.text)
+        lost = install.would_lose(s, win.core.cache_dir)
+        self.warn = QLabel("", wordWrap=True)
+        self.warn.setStyleSheet("color: #d97706; font-weight: 600;")
+        self.warn.setVisible(bool(lost))
+        if lost:
+            names = [f"{n} · {prompt_texts.text(n, L, i18n.language())} ({L})" for L, n in lost[:6]]
+            self.warn.setText("⚠ " + _("These sounds from your last installation are not in this file and would "
+                                       "be lost: {list}. To keep them, open “{file}” on the Firmware page and "
+                                       "continue from there.", list=", ".join(names) + (" …" if len(lost) > 6 else ""),
+                                       file=os.path.basename(install.last_installed_path(win.core.cache_dir))))
+        lay.addWidget(self.warn)
         self.bar = QProgressBar()
         self.bar.hide()
         lay.addWidget(self.bar)
@@ -734,6 +745,7 @@ class InstallDialog(QDialog):
         self.go_btn.hide()
         self.close_btn.setEnabled(False)
         self.title.setText(_("Installing … do not unplug the headset"))
+        self.warn.hide()
         self.bar.show()
         self.step.show()
         self.progress(("check", 0, 0))
@@ -743,7 +755,12 @@ class InstallDialog(QDialog):
         def work(report):
             with core.lock:
                 job = install.prepare(core.session, info)
-            return self.runner(job, report)
+            res = self.runner(job, report)
+            try:
+                install.remember(core.cache_dir, job)
+            except OSError:
+                pass                                      # nur die Merkhilfe fehlt, aufgespielt ist es
+            return res
         run_task(self, work, self.finished_ok, self.finished_error, self.progress)
 
     def progress(self, p):
@@ -967,7 +984,10 @@ class PromptsPage(QWidget):
             n = len(s.replacements)
             places = sum(len(r.targets) for r in s.replacements.values())
             free = s.free_seconds() if s.give_up else 0.0
-        self.space_lbl.setText(_("{s} seconds free", s=int(free)) if s.give_up else "")
+            short = any(r.trimmed for r in s.replacements.values())
+        self.space_lbl.setText(_("{s} seconds free", s=int(free)) if s.give_up else
+                               _("Sounds were shortened. “Space for longer sounds …” makes room for them.")
+                               if short else "")
         self.fill()
         if n:
             self.changed.setText(_("{n} prompt(s) changed", n=n)
@@ -1095,12 +1115,23 @@ class PromptsPage(QWidget):
             self.set_space(dlg.selected())
 
     def set_space(self, langs):
-        try:
-            with self.win.core.lock:
-                self.win.core.session.set_give_up(langs)
-        except EditError as exc:
-            self.win.error(_("The space could not be changed."), str(exc))
-        self.refresh()
+        core = self.win.core
+        self.space_btn.setEnabled(False)
+        self.install_btn.setEnabled(False)
+        self.space_lbl.setText(_("Adjusting the sounds …"))
+
+        def work(report):                                 # gekürzte Sounds werden neu berechnet
+            with core.lock:
+                core.session.set_give_up(langs)
+
+        def done(_res=None):
+            self.space_btn.setEnabled(True)
+            self.refresh()
+
+        def failed(m):
+            done()
+            self.win.error(_("The space could not be changed."), m)
+        run_task(self, work, done, failed)
 
     def install(self):
         if install.available(self.win.core.session):

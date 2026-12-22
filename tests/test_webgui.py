@@ -78,6 +78,20 @@ class TestPromptSession(unittest.TestCase):
         self.assertEqual(out.img.read("/GM_TARGET/3.prm"), files["/GM_TARGET/3.prm"])
         self.assertEqual(len(out.blob), len(s.blob))
 
+    def test_sound_shortened_before_making_room_gets_whole(self):
+        s, _files = self.session_with_languages()
+        rep = s.prepare_samples("GM", 1, tone(900, 2.0), source_name="x.wav")
+        self.assertEqual((rep.trimmed, round(rep.seconds, 1)), (True, 0.5))
+        s.set_give_up(["CN", "SP"])
+        rep = s.replacements[("GM", 1)]
+        self.assertEqual((rep.trimmed, round(rep.seconds, 1)), (False, 2.0))
+        self.assertAlmostEqual(len(PromptSession(s.build()).original_samples("GM", 1)) / vp.RATE, 2.0, delta=0.01)
+        s.prepare_samples("GM", 2, tone(700, 1.5), source_name="y.wav", trim=False)
+        with self.assertRaises(EditError):
+            s.set_give_up([])                                     # y darf nicht gekürzt werden
+        self.assertEqual((s.give_up, len(s.replacements)), (("CN", "SP"), 2))
+        self.assertEqual(round(s.replacements[("GM", 1)].seconds, 1), 2.0)      # nichts verändert
+
     def test_space_survives_reload(self):
         """Eine schon angepasste Datei weiter bearbeiten: Der freie Platz am Ende zählt noch."""
         s, _files = self.session_with_languages()
@@ -103,8 +117,10 @@ class TestPromptSession(unittest.TestCase):
         with self.assertRaises(EditError):
             s.prepare_samples("GM", 2, tone(900, 2.0), source_name="y.wav", trim=False)
         self.assertEqual(list(s.replacements), [("GM", 1)])
-        with self.assertRaises(EditError):
-            s.set_give_up([])                                     # der lange Sound braucht den Platz
+        s.set_give_up([])                                         # darf gekürzt werden → wieder kurz
+        self.assertAlmostEqual(s.replacements[("GM", 1)].seconds, 0.5, delta=0.01)
+        s.set_give_up(["CN"])                                     # … und mit Platz wieder lang
+        self.assertAlmostEqual(s.replacements[("GM", 1)].seconds, 3.0, delta=0.05)
         with self.assertRaises(EditError):
             s.set_give_up(["GM"])                                 # hat eigene Sounds
         self.assertEqual(s.give_up, ("CN",))

@@ -19,10 +19,10 @@ DE: dict[str, str] = {
     "Prompt {lang}/{num} has not been replaced": "Ansage {lang}/{num} ist nicht ersetzt",
     "The audio file is empty": "Die Audiodatei ist leer",
     "Volume must be between -24 and +24 dB": "Lautstärke muss zwischen -24 und +24 dB liegen",
-    "The new sound is {new} s long, but there is only room for {cap} s. Turn on “Shorten sounds "
-    "that are too long” or choose a shorter sound.":
-        "Der neue Sound ist {new} s lang, Platz ist nur für {cap} s. „Zu lange Sounds kürzen“ "
-        "einschalten oder einen kürzeren Sound wählen.",
+    "The new sound is {new} s long, but there is only room for {cap} s. Make room with “Space "
+    "for longer sounds …”, turn on “Shorten sounds that are too long” or choose a shorter sound.":
+        "Der neue Sound ist {new} s lang, Platz ist nur für {cap} s. Mit „Platz für längere Sounds …“ "
+        "Platz schaffen, „Zu lange Sounds kürzen“ einschalten oder einen kürzeren Sound wählen.",
     "{lang} cannot give up its space: the other languages play its prompts.":
         "{lang} kann keinen Platz abgeben: Die anderen Sprachen spielen diese Ansagen.",
     "There are own sounds for {lang}. Reset them first.":
@@ -111,6 +111,14 @@ DE: dict[str, str] = {
         "Nur die Ansagen werden ersetzt. Die Haupt-Firmware bleibt, wie sie ist.",
     "At your own risk: this is not an official Sena tool.":
         "Auf eigene Gefahr: Das ist kein offizielles Sena-Programm.",
+
+    "Adjusting the sounds …": "Sounds werden angepasst …",
+    "Sounds were shortened. “Space for longer sounds …” makes room for them.":
+        "Sounds wurden gekürzt. „Platz für längere Sounds …“ macht Platz für sie.",
+    "These sounds from your last installation are not in this file and would be lost: {list}. "
+    "To keep them, open “{file}” on the Firmware page and continue from there.":
+        "Diese Sounds vom letzten Aufspielen sind nicht in dieser Datei und wären weg: {list}. "
+        "Zum Behalten auf der Seite „Firmware“ die Datei „{file}“ öffnen und dort weitermachen.",
 
     "Type {n}": "Typ {n}",
     "Cannot read the audio file: {err}": "Audiodatei nicht lesbar: {err}",

@@ -804,6 +804,7 @@ class TestInstallAndSpaceUi(QtCase):
             note()
             self.core.session.clear()
             win.prompts.set_space(["GM"])
+            wait_tasks(win.prompts)
             note()
             self.assertEqual(self.errors, [])
             self.assertEqual(len(seen), 1, seen)
@@ -861,6 +862,26 @@ class TestInstallAndSpaceUi(QtCase):
         self.assertEqual(d.bar.value(), d.bar.maximum())
         self.assertTrue(d.close_btn.isEnabled())
 
+    def test_warns_before_losing_installed_sounds(self):
+        s = self.core.session
+        s.prepare_samples("GM", 0, tone(900, 0.3), source_name="a.wav")
+        d = self.dialog(FakeHeadset())
+        self.assertTrue(d.warn.isHidden())                                    # noch nie aufgespielt
+        d.start()
+        wait_tasks(d)
+        self.assertTrue(d.succeeded)
+        path = install.last_installed_path(self.core.cache_dir)
+        self.assertEqual(pathlib.Path(path).read_bytes(), s.build())
+        self.assertEqual(install.would_lose(s, self.core.cache_dir), [])      # derselbe Sound ist noch dabei
+        s.clear()                                                             # wie: Original geöffnet
+        s.prepare_samples("EN", 0, tone(700, 0.3), source_name="b.wav")
+        self.assertEqual(install.would_lose(s, self.core.cache_dir), [("GM", 0)])
+        d = self.dialog(FakeHeadset())
+        self.assertFalse(d.warn.isHidden())
+        self.assertIn("Abgebrochen (GM)", d.warn.text())
+        self.core.session = PromptSession.open(path)                          # richtige Datei: keine Warnung
+        self.assertEqual(install.would_lose(self.core.session, self.core.cache_dir), [])
+
     def test_install_error_tells_what_happened(self):
         d = self.dialog(FakeHeadset(fail_at=hid30k.OP_DATA))
         d.start()
@@ -896,6 +917,7 @@ class TestInstallAndSpaceUi(QtCase):
         dlg.boxes["SP"].setChecked(True)
         self.assertRegex(dlg.free.text(), "[45] seconds")
         p.set_space(dlg.selected())
+        wait_tasks(p)
         self.assertEqual(s.give_up, ("CN", "SP"))
         self.assertIn("seconds free", p.space_lbl.text())
         self.assertTrue(p.save_btn.isEnabled())
