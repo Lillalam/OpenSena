@@ -853,7 +853,7 @@ class PromptsPage(QWidget):
         self.space_btn = QPushButton(_("Space for longer sounds …"))
         self.space_btn.setToolTip(_("Languages you do not need can give up their space."))
         bar.addWidget(self.space_btn)
-        self.space_lbl = QLabel("", objectName="muted")
+        self.space_lbl = QLabel("", objectName="muted", wordWrap=True)
         bar.addStretch(1)
         lay.addLayout(bar)
         bar = QHBoxLayout()
@@ -902,14 +902,14 @@ class PromptsPage(QWidget):
         self.install_btn = QPushButton(_("Install on headset …"))
         # Zwei Zeilen und feste Mindestbreiten: sonst schneidet Qt die Beschriftungen ab
         top, foot = QHBoxLayout(), QHBoxLayout()
-        top.addWidget(self.changed, 1)
+        info = QVBoxLayout()                              # Texte brechen um und machen nichts breiter
+        info.setSpacing(2)
+        info.addWidget(self.changed)
+        info.addWidget(self.space_lbl)
+        top.addLayout(info, 1)
         top.addWidget(self.export_btn)
         top.addWidget(self.import_btn)
-        # Platz fest reservieren, damit das Fenster beim Erscheinen des Textes nicht breiter wird
-        self.space_lbl.ensurePolished()
-        self.space_lbl.setMinimumWidth(
-            self.space_lbl.fontMetrics().horizontalAdvance(_("{s} seconds free", s=8888)) + 8)
-        foot.addWidget(self.space_lbl, 1)
+        foot.addStretch(1)
         for w in (self.reset_btn, self.save_btn, self.install_btn):
             foot.addWidget(w)
         for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn, self.install_btn,
