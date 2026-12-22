@@ -123,10 +123,11 @@ class TestAppCore(unittest.TestCase):
             info = appcore.App(cache_dir=self.tmp, autoload=False).devices()
             scan = appcore.quick_scan()
         devs = {d["usb_id"]: d for d in info["devices"]}
-        self.assertEqual(sorted(devs), ["092b:3211", "092b:3220"])
+        self.assertEqual(sorted(devs), ["092b:3211"])          # zweiter Chip gehört zum Headset
         self.assertEqual(len(devs["092b:3211"]["hidraw"]), 2)
         self.assertEqual(devs["092b:3211"]["model"], "30KV2")
-        self.assertTrue(devs["092b:3220"]["update_mode"])
+        self.assertFalse(devs["092b:3211"]["update_mode"])
+        self.assertEqual(devs["092b:3211"]["companion"]["usb_id"], "092b:3220")
         self.assertEqual(scan, frozenset({(0x092B, 0x3211), (0x092B, 0x3220)}))
         with mock.patch.object(winhid, "hid_paths", side_effect=OSError("kaputt")), \
                 mock.patch.object(appcore, "IS_WINDOWS", True):
@@ -212,6 +213,21 @@ class TestAppCore(unittest.TestCase):
             self.assertEqual(qtapp.display_path(os.path.join(home, ".cache", "x")),
                              "~" + os.sep + os.path.join(".cache", "x"))
             self.assertEqual(qtapp.display_path(os.sep + "opt"), os.path.abspath(os.sep + "opt"))
+
+    def test_second_chip_belongs_to_headset(self):
+        def dev(pid, access=True):
+            return {"name": "x", "usb_id": f"092b:{pid:04x}", "pid": pid, "model": "30KV2",
+                    "update_mode": pid in (0x3120, 0x3220), "hidraw": [f"/dev/h{pid:x}"],
+                    "access": access, "firmware_bcd": None}
+        for order in ((0x3211, 0x3220), (0x3220, 0x3211)):      # wie am echten 30K V2
+            out = appcore.merge_companions([dev(p) for p in order])
+            self.assertEqual([d["pid"] for d in out], [0x3211])
+            self.assertFalse(out[0]["update_mode"])
+            self.assertEqual(out[0]["companion"]["usb_id"], "092b:3220")
+        self.assertFalse(appcore.merge_companions([dev(0x3211), dev(0x3220, False)])[0]["access"])
+        alone = appcore.merge_companions([dev(0x3220)])
+        self.assertTrue(alone[0]["update_mode"])
+        self.assertEqual(len(appcore.merge_companions([dev(0x3110), dev(0x3220)])), 2)
 
     def test_default_cache_dir(self):
         from sdm_linux import firmware_server as fs

@@ -211,6 +211,9 @@ def select_device(selector: str | None, *, required: bool = True, allow_any_vend
         found = [d for d in found if _matches(d, selector)]
     else:
         found = [d for d in found if devices.is_candidate(d.vid, d.pid)]
+        # zweiter Chip desselben Headsets zählt nicht als eigenes Gerät
+        ids = {(d.vid, d.pid) for d in found}
+        found = [d for d in found if devices.COMPANION_OF.get((d.vid, d.pid)) not in ids]
     if not found:
         if not required:
             return None

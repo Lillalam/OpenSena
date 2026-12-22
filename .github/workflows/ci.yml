@@ -121,7 +121,5 @@ jobs:
             # v0.1.0-beta.1 usw.: als Vorabversion (Pre-release) markieren
             pre=""
             case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" \
-              --generate-notes $pre --notes-start-tag "" 2>/dev/null \
-              || gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --generate-notes $pre
+            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --generate-notes $pre
           fi

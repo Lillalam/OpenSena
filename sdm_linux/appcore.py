@@ -150,7 +150,7 @@ class App:
         installed = udev_installed()
         cmd = (f"sudo install -m 644 '{rule_src}' /etc/udev/rules.d/ && "
                "sudo udevadm control --reload-rules && sudo udevadm trigger")
-        return {"devices": found, "error": err,
+        return {"devices": merge_companions(found), "error": err,
                 "udev": {"installed": installed, "command": cmd,
                          "rule_exists": os.path.exists(rule_src)}}
 
@@ -266,6 +266,28 @@ def pkexec_udev_command() -> tuple[list[str], str]:
     return ["pkexec", "/bin/sh", "-c", script, "sh", dst], tmpdir
 
 
+def merge_companions(found: list[dict]) -> list[dict]:
+    """Zweiten Chip (0x3120/0x3220) dem Headset zuordnen statt ihn als eigenes Gerät zu zeigen.
+
+    Beide Chips sind im normalen Betrieb gleichzeitig am USB (am echten 30K V2 gesehen). Nur wenn
+    der Hauptchip fehlt, bleibt der zweite allein stehen und gilt als Update-/Wiederherstellungsmodus.
+    """
+    from . import devices
+    main_of = {sub[1]: main[1] for sub, main in devices.COMPANION_OF.items()}
+    mains = [d for d in found if d["pid"] not in main_of]
+    alone = []
+    for d in found:
+        if d["pid"] not in main_of:
+            continue
+        host = next((m for m in mains if m["pid"] == main_of[d["pid"]] and "companion" not in m), None)
+        if host is None:
+            alone.append(d)
+            continue
+        host["companion"] = {"usb_id": d["usb_id"], "hidraw": d["hidraw"], "access": d["access"]}
+        host["access"] = host["access"] and d["access"]
+    return mains + alone
+
+
 def windows_devices() -> dict:
     """Sena-HID-Geräte unter Windows (aus den Gerätepfaden; nichts wird geöffnet)."""
     from . import devices, winhid
@@ -285,7 +307,7 @@ def windows_devices() -> dict:
             d["hidraw"].append(path)
     except Exception as exc:                           # SetupAPI-Fehler o. ä.
         err = str(exc)
-    return {"devices": list(found.values()), "error": err,
+    return {"devices": merge_companions(list(found.values())), "error": err,
             "udev": {"installed": [], "command": "", "rule_exists": False}}
 
 
@@ -354,7 +376,7 @@ def mac_devices() -> dict:
                 "hidraw": [], "access": True, "firmware_bcd": None})
     except Exception as exc:
         err = str(exc)
-    return {"devices": list(found.values()), "error": err,
+    return {"devices": merge_companions(list(found.values())), "error": err,
             "udev": {"installed": [], "command": "", "rule_exists": False}}
 
 

@@ -229,10 +229,18 @@ _RAW_MODELS: tuple[tuple[int, int, str, str, str, bool], ...] = (
 #: Von Hand gepflegt – nicht vom Generator erzeugt.
 _EXE_MODELS: tuple[tuple[int, int, str, str, str, bool], ...] = (
     (0x092B, 0x3110, '30K', 'Sena 30K', 'Sena', False),
-    (0x092B, 0x3120, '30KDFU', 'Sena 30K (Update-Modus)', 'Sena', True),
+    (0x092B, 0x3120, '30KDFU', 'Sena 30K (zweiter Chip)', 'Sena', True),
     (0x092B, 0x3211, '30KV2', 'Sena 30K (V2)', 'Sena', False),
-    (0x092B, 0x3220, '30KV2DFU', 'Sena 30K V2 (Update-Modus)', 'Sena', True),
+    (0x092B, 0x3220, '30KV2DFU', 'Sena 30K V2 (zweiter Chip)', 'Sena', True),
 )
+
+#: Zweiter Chip im selben Headset -> Hauptchip. Am echten 30K V2 (2026-12-22) sind 0x3211 und
+#: 0x3220 im normalen Betrieb gleichzeitig da; 0x3220 allein heißt also nicht „Update läuft“,
+#: solange der Hauptchip sichtbar ist. Fürs 30K (0x3120) aus der EXE abgeleitet, nicht am Gerät gesehen.
+COMPANION_OF: dict[tuple[int, int], tuple[int, int]] = {
+    (0x092B, 0x3120): (0x092B, 0x3110),
+    (0x092B, 0x3220): (0x092B, 0x3211),
+}
 
 MODELS: dict[tuple[int, int], ModelInfo] = {
     (vid, pid): ModelInfo(vid, pid, key, name, brand, dfu)
@@ -702,6 +710,8 @@ def format_device(d: DetectedDevice, *, verbose: bool = True) -> str:
         return head
     lines = [head]
     mode = "DFU/Bootloader" if d.in_dfu_mode else "normal"
+    if (d.vid, d.pid) in COMPANION_OF:
+        mode = "zweiter Chip des Headsets (gehört zu %04x:%04x)" % COMPANION_OF[(d.vid, d.pid)]
     if not d.in_dfu_mode and d.has_dfu_runtime:
         mode += " (DFU-Runtime-Interface vorhanden)"
     lines.append(f"    Modus:       {mode}")
