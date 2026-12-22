@@ -248,15 +248,71 @@ DE: dict[str, str] = {
         "Der Probelauf zeigt Schritt für Schritt, was ein Update senden würde. Dabei wird "
         "kein Gerät geöffnet.",
     "Show dry run …": "Probelauf anzeigen …",
-    "Install": "Übertragen",
     "All prompts are replaced: sounds you installed earlier are only kept if they are in this file.":
         "Alle Ansagen werden ersetzt: Früher aufgespielte Sounds bleiben nur, wenn sie in dieser Datei sind.",
     "The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”.":
         "Die Haupt-Firmware kann diese App noch nicht aufspielen. Ansagen schon: auf der Seite „Sprachansagen“.",
     "Dry run": "Probelauf",
-    "{n} steps · no device is opened. Installing is still disabled.":
-        "{n} Schritte · es wird kein Gerät geöffnet. Das Übertragen ist weiterhin gesperrt.",
     "This firmware cannot be installed yet:": "Diese Firmware kann noch nicht übertragen werden:",
+
+    "Version:":
+        "Version:",
+    "newest":
+        "neueste",
+    "“Check for updates” also lists the older versions Sena still offers.":
+        "„Nach Updates suchen“ zeigt auch die älteren Versionen, die Sena noch anbietet.",
+    "Install firmware …":
+        "Firmware aufspielen …",
+    "Install firmware":
+        "Firmware aufspielen",
+    "Installs the loaded firmware completely, including your own voice prompts. Newer and older versions are possible.":
+        "Spielt die geladene Firmware komplett auf, auch deine eigenen Ansagen. Neuere und ältere Versionen sind möglich.",
+    "The main firmware can only be installed on the 30K V2 under Linux.":
+        "Die Haupt-Firmware lässt sich nur auf dem 30K V2 unter Linux aufspielen.",
+    "{n} steps · no device is opened.":
+        "{n} Schritte · es wird kein Gerät geöffnet.",
+    "Install firmware {v} on your 30K V2?":
+        "Firmware {v} auf dein 30K V2 aufspielen?",
+    "Installed now: {v}":
+        "Jetzt installiert: {v}",
+    "the same version":
+        "dieselbe Version",
+    "this goes back to an older version":
+        "damit gehst du auf eine ältere Version zurück",
+    "Takes about 10 minutes. The headset restarts by itself during this time.":
+        "Dauert etwa 10 Minuten. Das Headset startet dabei von selbst neu.",
+    "Do not unplug or switch off the headset, and keep the computer on. An interruption can leave the headset unusable.":
+        "Headset nicht abstecken oder ausschalten und den Computer anlassen. Eine Unterbrechung kann das Headset unbrauchbar machen.",
+    "Voice prompts: {n} of your changes are included. Sounds you installed earlier are only kept if they are in this file.":
+        "Ansagen: {n} deiner Änderungen sind dabei. Früher aufgespielte Sounds bleiben nur, wenn sie in dieser Datei sind.",
+    "The headset is charged and the cable sits firmly.":
+        "Das Headset ist geladen und das Kabel sitzt fest.",
+    "Transferring the firmware …":
+        "Firmware wird übertragen …",
+    "The second chip restarts …":
+        "Der zweite Chip startet neu …",
+    "The headset restarts. This takes about a minute …":
+        "Das Headset startet neu. Das dauert etwa eine Minute …",
+    "The headset now runs firmware {v}. Switch it off and on again once.":
+        "Auf dem Headset läuft jetzt Firmware {v}. Schalte es einmal aus und wieder ein.",
+    "Transferred, but not active":
+        "Übertragen, aber nicht aktiv",
+    "Everything was transferred, but the headset still reports firmware {v}. Switch it off and on again, plug it in and look at the start page.":
+        "Alles wurde übertragen, aber das Headset meldet weiter Firmware {v}. Schalte es aus und wieder ein, steck es an und schau auf die Startseite.",
+    "Everything was transferred, but the headset did not report its version. Switch it off and on again, plug it in and look at the start page.":
+        "Alles wurde übertragen, aber das Headset hat seine Version nicht gemeldet. Schalte es aus und wieder ein, steck es an und schau auf die Startseite.",
+    "The transfer was interrupted. Leave the headset plugged in and try again. If it no longer responds, repair it with Sena's own program under Windows.":
+        "Die Übertragung wurde unterbrochen. Lass das Headset angesteckt und versuch es noch einmal. Reagiert es nicht mehr, repariere es mit Senas eigenem Programm unter Windows.",
+    "Installing this firmware is not available for this headset or system.":
+        "Diese Firmware lässt sich auf diesem Headset oder System nicht aufspielen.",
+    "This firmware file is built differently from the ones this app knows. It is not installed.":
+        "Diese Firmware-Datei ist anders aufgebaut als die, die diese App kennt. Sie wird nicht aufgespielt.",
+    "This app has not yet checked this firmware against Sena's server. Choose the version on the Firmware page and click “Download” first.":
+        "Diese App hat diese Firmware noch nicht mit Senas Server abgeglichen. Wähle die Version auf der Firmware-Seite und klick zuerst auf „Herunterladen“.",
+    "Your headset has {v}: an update is available.":
+        "Dein Headset hat {v}: Es gibt ein Update.",
+    "Your headset has {v}: up to date.":
+        "Dein Headset hat {v}: Das ist aktuell.",
 
     # Ansagen
     "No firmware loaded": "Keine Firmware geladen",

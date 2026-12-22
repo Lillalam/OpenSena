@@ -429,7 +429,29 @@ def run_v2(plan, **sub_kw):
     return result, devs
 
 
+class TestVersionText(unittest.TestCase):
+    def test_like_sena(self):
+        """Links die Stellen aus Senas Dateien (und vom Headset), rechts der Name auf dem Server."""
+        for v, name in (((4, 5, 2, 2, 0), "4.5.2"), ((4, 5, 2, 1, 0), "4.5.1"), ((4, 5, 0, 0, 0), "4.5"),
+                        ((4, 2, 0, 0, 2), "4.2"), ((4, 1, 0, 0, 3), "4.1"), ((4, 0, 2, 4, 2), "4.0.4")):
+            self.assertEqual(h.version_text(v), name)
+        self.assertLess(h.version_key((4, 5, 2, 1, 0)), h.version_key((4, 5, 2, 2, 0)))
+        self.assertLess(h.version_key((4, 0, 2, 4, 2)), h.version_key((4, 1, 0, 0, 3)))
+
+
 class TestUpdateFlowV2(unittest.TestCase):
+    def test_stages(self):
+        seen = []
+        plan = self.plan(sub=200)
+        def opener(pid):
+            return FakeSubV2() if pid == h.PID_30K_V2_SUB else FakeHid(pid, version=(4, 5, 2, 2, 0))
+        h.run_update_v2(plan, opener, dry_run=False, sleep=lambda s: None, stage=lambda *a: seen.append(a))
+        names = [n for i, (n, _d, _t) in enumerate(seen) if not i or seen[i - 1][0] != n]
+        self.assertEqual(names, ["check", "chip_prepare", "write", "chip_restart", "prepare", "write", "finish",
+                                 "prepare", "write", "finish", "restart"])
+        self.assertTrue(all(0 <= d <= t for _n, d, t in seen))
+        self.assertEqual(seen[-1][1], seen[-1][2])
+
     def plan(self, **kw):
         return h.plan_from_container(make_container(model=h.PID_30K_V2_APP, **kw),
                                      model_pid=h.PID_30K_V2_APP)
@@ -451,7 +473,8 @@ class TestUpdateFlowV2(unittest.TestCase):
         self.assertEqual(app[0].opcodes(),
                          [h.OP_VERSION, h.OP_BRIDGE_ON, h.OP_BEGIN] + [h.OP_DATA] * 3 + [h.OP_END_SECTION]
                          + [h.OP_BEGIN] + [h.OP_DATA] * 2 + [h.OP_END_SECTION, h.OP_COMMIT_RESET])
-        self.assertEqual(app[1].opcodes(), [])
+        self.assertEqual(app[1].opcodes(), [h.OP_VERSION])                    # Kontrolle danach
+        self.assertEqual(res["version"], (4, 5, 2, 2, 0))
         sub1, sub2 = devs[h.PID_30K_V2_SUB]
         blocks = -(-200 // 58)
         self.assertEqual(sub1.opcodes(), [h.OP_VERSION, h.OP_BEGIN] + [h.OP_DATA] * blocks

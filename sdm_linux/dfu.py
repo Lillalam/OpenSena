@@ -94,7 +94,27 @@ def cli_update(args) -> int:
               "Wiederherstellungsweg ist nicht geklärt. Es wurde nichts geschrieben.")
         return EXIT_REFUSED
 
-    result = hid30k.run_update(plan, hid30k.open_30k, dry_run=False,
-                               progress=lambda msg, frac: print(f"  [{frac:4.0%}] {msg}"))
-    print(f"Fertig: {', '.join(result['sub_sections'] + result['app_sections'])} übertragen.")
+    if pid != hid30k.PID_30K_V2_APP:
+        print("Aufspielen ist nur für das 30K V2 umgesetzt und geprüft. Es wurde nichts geschrieben.")
+        return EXIT_REFUSED
+    from . import appcore, install
+    from .promptedit import PromptSession
+    try:
+        cache = getattr(args, "cache_dir", None) or fs.DEFAULT_CACHE
+        if _entry is not None:                            # eben von Sena geladen und geprüft
+            install.remember_official(cache, path)
+        job = install.prepare_firmware(PromptSession.open(path), appcore.App(autoload=False).devices(), cache)
+        last = [None]
+
+        def report(p):
+            state = (p[0], 10 * p[1] // max(1, p[2]))
+            if state != last[0]:
+                last[0] = state
+                print(f"  [{p[1] / max(1, p[2]):4.0%}] {p[0]}", flush=True)
+        result = install.run_firmware(job, report)
+    except (install.InstallError, hid30k.Hid30kError, OSError) as exc:
+        print(f"Abgebrochen: {exc}")
+        return EXIT_FAIL
+    v = result.get("version")
+    print("Fertig. Headset meldet Version " + (hid30k.version_text(v) if v else "– (keine Antwort)"))
     return EXIT_OK

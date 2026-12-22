@@ -147,6 +147,23 @@ def compare_version(v: tuple, ref: tuple) -> int:
 # =============================================================================
 # Sena-Container (.img)
 # =============================================================================
+def version_key(v: tuple) -> tuple:
+    """(Major, Minor, Patch) aus den fünf Versionsstellen eines 30K V2.
+
+    Die dritte Stelle ist die Release-Art, nicht der Patch: 2 = mit Patch (4. Stelle), sonst ohne.
+    Belegt an Senas Dateien: 4.0.4 = 4.0.2.4.2, 4.1 = 4.1.0.0.3, 4.2 = 4.2.0.0.2, 4.5 = 4.5.0.0.0,
+    4.5.1 = 4.5.2.1.0, 4.5.2 = 4.5.2.2.0.
+    """
+    v = tuple(v) + (0,) * 4
+    return v[0], v[1], v[3] if v[2] == 2 else 0
+
+
+def version_text(v: tuple) -> str:
+    """So, wie Sena die Version nennt: 4.5.2.1.0 → „4.5.1“."""
+    a, b, c = version_key(v)
+    return f"{a}.{b}.{c}" if c else f"{a}.{b}"
+
+
 @dataclass
 class Section:
     index: int
@@ -632,12 +649,18 @@ def _v2_sub_crc(data: bytes) -> int:
 def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
                   dry_run: bool = True,
                   sleep: Callable[[float], None] = time.sleep,
+                  stage: Optional[Callable[[str, int, int], None]] = None,
                   progress: Optional[Callable[[str, float], None]] = None) -> dict:
     """30K V2 nach FUN_00716f70 (Schritttabelle 7.3) plus Vorbereitung aus FUN_004c6d00.
 
     Wie die EXE: keine Wiederholungen, jeder Fehler bricht ab. Die Sprache in
     der Konfiguration (Schritt 20) wird bewusst nicht angefasst.
+    `stage(name, erledigt, gesamt)`: check, write, chip_restart, prepare, finish, restart.
     """
+    def at(name: str, n: int = 0):
+        if stage:
+            stage(name, n, total)
+
     steps: list[str] = []
 
     def note(msg: str, frac: float = 0.0):
@@ -679,6 +702,7 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
         return {"dry_run": True, "steps": steps, **summary}
 
     done = 0
+    at("check")
     h_app = opener(plan.model_pid)
     happ = Hid30k(h_app, sleep=sleep)
     try:
@@ -696,7 +720,9 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
             except Hid30kError:
                 pass
             for s in sub:
+                at("chip_prepare")
                 hs.command(OP_BEGIN, 0x00)                                  # 7.3 #5
+                at("write", done)
                 running = 0
                 for i, chunk in enumerate(_chunks(s.data, B_MAX_DATA)):    # 7.3 #6
                     reply = hs.command(OP_DATA, len(chunk), chunk)
@@ -707,10 +733,13 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
                                           f"(Gerät 0x{dev_crc:04x}, erwartet 0x{crc:04x})")
                     running = crc16_xmodem(chunk, running)
                     done += 1
-                    if progress and done % 200 == 0:
-                        progress(f"{s.name}: Block {i + 1}", done / total)
+                    if done % 200 == 0:
+                        at("write", done)
+                        if progress:
+                            progress(f"{s.name}: Block {i + 1}", done / total)
                 hs.command(OP_TOTAL_CRC, 0x00, b"\x02" + struct.pack("<H", running))   # 7.3 #7
                 note(f"{s.name} übertragen, Gesamt-CRC 0x{running:04x} bestätigt", done / total)
+            at("chip_restart", done)
             hs.command(OP_COMMIT_RESET, 0x00)                               # 7.3 #8
         finally:
             h_sub.close()                                                   # 7.3 #9
@@ -722,14 +751,20 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
             h_sub2.close()
 
         for s in plan.app_sections:                                         # 7.3 #12–16
+            at("prepare", done)
             happ.command(OP_BEGIN, bytes((s.ident & 0xFF,)))
+            at("write", done)
             for chunk in _chunks(s.data, APP_BLOCK):
                 happ.send_data(chunk)
                 done += 1
+                if done % 20 == 0:
+                    at("write", done)
                 if progress and done % 100 == 0:
                     progress(f"{s.name} …", done / total)
+            at("finish", done)
             happ.command(OP_END_SECTION)
             note(f"{s.name} übertragen ({s.length} B)", done / total)
+        at("restart", done)
         if any_type0:
             happ.command(OP_COMMIT_RESET, b"\x00")                          # 7.3 #17
     finally:
@@ -743,9 +778,16 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
             f"Alle Module wurden übertragen, aber das Headset meldet sich danach nicht "
             f"als 0x{plan.model_pid:04x} zurück ({exc}). Gerät aus- und einschalten und "
             f"mit `sdm-linux list` prüfen.") from exc
-    h_new.close()
-    note("Headset hat sich nach dem Neustart zurückgemeldet", 1.0)
-    return {"dry_run": False, "steps": steps, **summary}
+    version = None
+    try:
+        version = Hid30k(h_new, sleep=sleep, read_timeout=5.0).version()
+    except (Hid30kError, OSError):
+        pass                                                                # nur die Kontrolle fehlt
+    finally:
+        h_new.close()
+    note("Headset hat sich nach dem Neustart zurückgemeldet"
+         + (f": Version {'.'.join(map(str, version))}" if version else ""), 1.0)
+    return {"dry_run": False, "steps": steps, "version": version, **summary}
 
 
 def check_prompts_section(plan: UpdatePlan) -> Section:

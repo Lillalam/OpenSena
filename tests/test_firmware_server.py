@@ -6,6 +6,7 @@ Offline: nutzt die Kopie des echten `Firmware`-Index vom 2026-12-21
 import os
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -111,6 +112,20 @@ class TestVersionCompare(unittest.TestCase):
     def test_rc(self):
         self.assertTrue(fs.is_update_available(3, 5, self.srv(3, 5), dev_rc=True))
         self.assertFalse(fs.is_update_available(3, 6, self.srv(3, 5), dev_rc=True))
+
+
+class TestRevisions(unittest.TestCase):
+    def test_newest_first_then_older(self):
+        idx = {"Firmware": "SENA\n30KV2:2\n30KV2:v4.5:English:30K-v4.5.2-build0.img\n30KV2:v4.5:German:30K-v4.5.2-build0.img\n",
+               "Revisions": "SENA\n30KV2:v4.2:English:30K-v4.2-build2.img\n30KV2:v4.0:English:30K-v4.0.4-build2.img\n"
+                            "30K:v3.4:English:30K_v3.4-build0.img\n"}
+        with mock.patch.object(fs, "fetch_text", side_effect=lambda n, timeout=0: (idx[n], "https://x/y/" + n)):
+            out = fs.revisions_for_model("30KV2")
+            self.assertEqual([(e.version, e.filename) for e in out],
+                             [("4.5.2", "30K-v4.5.2-build0.img"), ("4.2", "30K-v4.2-build2.img"),
+                              ("4.0.4", "30K-v4.0.4-build2.img")])
+            self.assertEqual(out[1].url, "https://x/y/30K-v4.2-build2.img")
+            self.assertRaises(fs.ServerError, fs.revisions_for_model, "XYZ")
 
 
 if __name__ == "__main__":

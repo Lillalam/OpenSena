@@ -304,6 +304,23 @@ def latest_for_model(model: str, *, language: Optional[str] = None,
     return entry
 
 
+def revisions_for_model(model: str, *, timeout: float = DEFAULT_TIMEOUT) -> list[FirmwareEntry]:
+    """Alle Versionen, die Sena für ein Modell zum Aufspielen anbietet: neueste zuerst, dann der
+    Index `Revisions` (ältere Versionen). Jede Datei nur einmal."""
+    out: list[FirmwareEntry] = []
+    for index in (FIRMWARE_INDEX, REVISIONS_INDEX):
+        text, used = fetch_text(index, timeout=timeout)
+        for e in parse_manifest(text, model=model, base_url=used.rsplit("/", 1)[0] + "/"):
+            m = re.search(r"-v(\d+(?:\.\d+)+)", e.filename or "")
+            if m:                                      # genauer als die Angabe im Index (v4.0 = 4.0.4)
+                e.version = m.group(1)
+            if e.filename and all(e.filename != o.filename for o in out):
+                out.append(e)
+    if not out:
+        raise ServerError(f"Kein Firmware-Eintrag für Modell {model!r}")
+    return out
+
+
 def is_update_available(dev_major: int, dev_minor: int, srv: FirmwareEntry, *,
                         dev_patch: int = 0, dev_rc: bool = False) -> bool:
     """Versionsvergleich wie die EXE (FUN_0073ded0 @0x73f9d1–0x73fb37).

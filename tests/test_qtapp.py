@@ -3,19 +3,24 @@
 Qt-Tests laufen nur, wenn PySide6 installiert ist (z. B. ``.venv/bin/python -m unittest``).
 Es wird nie ein Gerät geöffnet und nichts aus dem Netz geladen.
 """
-import math
+import contextlib
+import dataclasses
+import io
 import json
+import math
 import os
 import pathlib
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from sdm_linux import firmware_server as fs  # noqa: E402
 from sdm_linux import appcore, dfu, hid30k, i18n, install, vp  # noqa: E402
 from sdm_linux.promptedit import PromptSession  # noqa: E402
 from test_webgui import make_firmware, tone, wav_file_bytes  # noqa: E402
@@ -583,7 +588,7 @@ class TestQtWindow(QtCase):
         self.win.refresh_devices()
         wait_tasks(self.win)
         self.assertIn("092b:3211", st.step_dev.detail.text())
-        self.assertIn("4.5.2", st.step_dev.detail.text())
+        self.assertIn("4.5.1", st.step_dev.detail.text())
         self.assertTrue(st.step_acc.button.isHidden())
         self.assertEqual(st.step_dev.dot.text(), "✓")
 
@@ -964,6 +969,181 @@ class TestInstallAndSpaceUi(QtCase):
         self.assertIn("79", p.table.cellWidget(row, 3).findChild(QLabel).text())
         p.undo(78)
         self.assertEqual(s.replacements, {})
+
+
+class FakeV2:
+    """Beide Chips des 30K V2 für die ganze Firmware: merkt sich, was ankam; meldet danach `after`."""
+
+    def __init__(self, after=(4, 5, 2, 2, 0), fail_block=None):
+        self.after, self.fail_block, self.opens, self.apps, self.subs = after, fail_block, [], [], []
+
+    def __call__(self, pid):
+        self.opens.append(pid)
+        if pid == hid30k.PID_30K_V2_SUB:
+            from test_hid30k import FakeSubV2
+            self.subs.append(FakeSubV2(bad_crc_block=self.fail_block))
+            return self.subs[-1]
+        dev = FakeHeadset()
+        if self.apps:
+            read, v = dev.read, self.after
+            if v is None:
+                dev.fail_at = hid30k.OP_VERSION
+            else:
+                dev.read = lambda size=hid30k.IN_LEN, timeout=None: read(size)[:3] + bytes(v) + bytes(size - 8)
+        self.apps.append(dev)
+        return dev
+
+
+V2 = {"devices": [dict(HEADSET["devices"][0], model="30KV2", installed=(4, 5, 2, 1, 0),
+                       companion={"usb_id": "092b:3220", "hidraw": ["/dev/null"], "access": True})]}
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+class TestInstallFirmware(unittest.TestCase):
+    def setUp(self):
+        i18n.set_language("en")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = tmp.name
+        self.path = os.path.join(self.cache, "30K-v4.5.2-test.img")
+        pathlib.Path(self.path).write_bytes(make_firmware()[0])
+        self.s = PromptSession.open(self.path)
+        for p in (mock.patch.object(dfu, "REAL_FLASH_ENABLED", True),
+                  mock.patch.object(install.shutil, "which", return_value=None),
+                  mock.patch.object(install, "_open_pid", side_effect=AssertionError("echtes Gerät")),
+                  mock.patch.object(appcore, "read_installed_version", return_value=(4, 5, 2, 1, 0))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def refused(self, info=V2, s=None):
+        with self.assertRaises(install.InstallError) as cm:
+            install.prepare_firmware(s or self.s, info, self.cache)
+        return str(cm.exception)
+
+    def test_only_modules_checked_against_sena(self):
+        self.assertIn("server", self.refused())                               # nie von Sena geladen
+        install.remember_official(self.cache, self.path)
+        self.s.prepare_samples("GM", 0, tone(900, 0.3), source_name="a.wav")  # eigene Ansagen sind erlaubt
+        job = install.prepare_firmware(self.s, V2, self.cache)
+        self.assertEqual(job.version, (4, 5, 2, 2, 0))
+        blob = bytearray(pathlib.Path(self.path).read_bytes())
+        c = hid30k.parse_container(bytes(blob))
+        for i in (0, 2):                                                      # Hauptprogramm, zweiter Chip
+            secs = [dataclasses.replace(x, data=x.data[:-1] + bytes((x.data[-1] ^ 1,)) if x.index == i else x.data)
+                    for x in c.sections]
+            other = PromptSession(c.rebuild(secs), source_path=self.path)
+            self.assertIn("server", self.refused(s=other))
+
+    def test_refuses_without_clear_target(self):
+        install.remember_official(self.cache, self.path)
+        dev = V2["devices"][0]
+        for info in (None, {"devices": []}, {"devices": [dev, dev]}, {"devices": [dict(dev, access=False)]},
+                     {"devices": [{k: v for k, v in dev.items() if k != "companion"}]}):
+            self.refused(info)
+        with mock.patch.object(appcore, "read_installed_version", return_value=None):
+            self.refused()
+        with mock.patch.object(dfu, "REAL_FLASH_ENABLED", False):
+            self.assertFalse(install.firmware_available(self.s))
+            self.refused()
+        job = install.prepare_firmware(self.s, V2, self.cache)
+        with mock.patch.object(dfu, "REAL_FLASH_ENABLED", False), self.assertRaises(install.InstallError):
+            install.run_firmware(job, opener=FakeV2())
+
+    def test_sends_exactly_the_file(self):
+        install.remember_official(self.cache, self.path)
+        job, dev = install.prepare_firmware(self.s, V2, self.cache), FakeV2()
+        res = install.run_firmware(job, opener=dev, sleep=lambda s: None)
+        a, b, c = hid30k.parse_container(pathlib.Path(self.path).read_bytes()).sections
+        self.assertEqual(bytes(dev.subs[0].data), c.data)
+        self.assertEqual(bytes(dev.apps[0].data), a.data + b.data)
+        self.assertEqual(res["version"], (4, 5, 2, 2, 0))
+
+    def test_command_line(self):
+        args = types.SimpleNamespace(firmware_file=self.path, cache_dir=self.cache, dry_run=False, confirmed=True,
+                                     target=None, model="30KV2")
+        dev, out = FakeV2(), io.StringIO()
+        run = install.run_firmware
+        with mock.patch.object(dfu.fs, "_model_from_args", return_value="30KV2"), \
+                mock.patch.object(appcore.App, "devices", return_value=V2), \
+                mock.patch.object(install, "run_firmware", side_effect=lambda j, r: run(
+                    j, r, opener=dev, sleep=lambda s: None)), contextlib.redirect_stdout(out):
+            self.assertEqual(dfu.cli_update(args), dfu.EXIT_FAIL)             # noch nicht mit Sena abgeglichen
+            self.assertEqual(dev.opens, [])
+            install.remember_official(self.cache, self.path)
+            self.assertEqual(dfu.cli_update(args), dfu.EXIT_OK)
+        self.assertIn("4.5.2", out.getvalue().splitlines()[-1])
+
+
+@unittest.skipUnless(HAVE_QT and sys.platform.startswith("linux"), "nur Linux mit PySide6")
+class TestFirmwareUi(QtCase):
+    def dialog(self, dev):
+        self.read_version.return_value = (4, 5, 2, 1, 0)
+        self.win.dev_info = V2
+        for p in (mock.patch.object(dfu, "REAL_FLASH_ENABLED", True),
+                  mock.patch.object(install.shutil, "which", return_value=None)):
+            p.start()
+            self.addCleanup(p.stop)
+        install.remember_official(self.core.cache_dir, self.core.session.source_path)
+        return qtapp.FirmwareDialog(self.win, runner=lambda job, rep: install.run_firmware(
+            job, rep, opener=dev, sleep=lambda s: None))
+
+    def run_dialog(self, dev):
+        d = self.dialog(dev)
+        d.sure.setChecked(True)
+        d.start()
+        wait_tasks(d)
+        return d
+
+    def test_needs_the_tick(self):
+        dev = FakeV2()
+        d = self.dialog(dev)
+        self.assertIn("4.5.1", d.text.text())
+        self.assertIn("4.5.2", d.title.text())
+        self.assertFalse(d.go_btn.isEnabled())
+        d.start()
+        self.assertFalse(d.running)
+        self.assertEqual(dev.opens, [])
+
+    def test_success_and_wrong_version(self):
+        d = self.run_dialog(FakeV2())
+        self.assertTrue(d.succeeded)
+        self.assertIn("now runs firmware 4.5.2", d.text.text())
+        d = self.run_dialog(FakeV2(after=(4, 5, 2, 1, 0)))
+        self.assertIn("still reports firmware 4.5.1", d.text.text())
+        d = self.run_dialog(FakeV2(after=None))
+        self.assertIn("did not report", d.text.text())
+
+    def test_interrupted(self):
+        d = self.run_dialog(FakeV2(fail_block=2))
+        self.assertFalse(d.succeeded)
+        self.assertIn("Sena's own program", d.text.text())
+        self.assertFalse(d.go_btn.isHidden())
+        self.assertTrue(d.close_btn.isEnabled())
+
+    def test_button_and_versions(self):
+        fp = self.win.firmware
+        self.assertFalse(fp.flash_btn.isEnabled())
+        with mock.patch.object(dfu, "REAL_FLASH_ENABLED", True):
+            fp.refresh()
+            self.assertTrue(fp.flash_btn.isEnabled())
+            with mock.patch.object(appcore, "IS_LINUX", False):
+                fp.refresh()
+                self.assertFalse(fp.flash_btn.isEnabled())
+        mk = lambda v: fs.FirmwareEntry("30KV2", v, "https://x/" + v, filename=f"30K-v{v}-build0.img")
+        self.win.dev_info = V2
+        with mock.patch.object(self.core, "check", return_value={"version": "4.5.2", "file": "x.img"}), \
+                mock.patch.object(fs, "revisions_for_model", return_value=[mk("4.5.2"), mk("4.2")]):
+            fp.check()
+            wait_tasks(fp)
+        self.assertEqual([fp.version.itemText(i) for i in range(2)], ["4.5.2 (newest)", "4.2"])
+        self.assertIn("update is available", fp.check_out.text())
+        fp.version.setCurrentIndex(1)
+        img, got = self.core.session.source_path, []
+        with mock.patch.object(fs, "fetch_firmware", side_effect=lambda e, c, progress: got.append(e.version) or
+                               {"path": img, "checksum": "x", "size": 1}):
+            self.win.download_latest()
+            wait_tasks(self.win)
+        self.assertEqual((got, self.errors), (["4.2"], []))
 
 
 if __name__ == "__main__":

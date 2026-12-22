@@ -322,6 +322,7 @@ def cmd_info(args: argparse.Namespace) -> int:
     data = _info_dict(target)
     from . import appcore
     nodes = list(target.hidraw)
+    from . import hid30k
     ver = appcore.read_installed_version({
         "pid": target.pid, "hidraw": nodes,
         "access": bool(nodes) and all(os.access(n, os.R_OK | os.W_OK) for n in nodes)})
@@ -331,7 +332,7 @@ def cmd_info(args: argparse.Namespace) -> int:
     else:
         print(devices.format_device(target))
         if ver:
-            print(f"    Firmware:    {'.'.join(map(str, ver[:3]))} (vom Headset gemeldet: {'.'.join(map(str, ver))})")
+            print(f"    Firmware:    {hid30k.version_text(ver)} (vom Headset gemeldet: {'.'.join(map(str, ver))})")
         det = data.get("details", {})
         if "strings_ep0" in det:
             s = det["strings_ep0"]

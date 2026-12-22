@@ -16,7 +16,7 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 ![SDM Linux – voice prompts](docs/screenshots/prompts-en.png)
 
 > [!WARNING]
-> **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.2); the Windows and macOS
+> **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.1); the Windows and macOS
 > versions have not been tested on real computers yet. Please [report problems](../../issues) – that helps a lot.
 
 > [!IMPORTANT]

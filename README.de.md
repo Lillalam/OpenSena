@@ -16,7 +16,7 @@ Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad
 ![SDM Linux – Sprachansagen](docs/screenshots/prompts-de.png)
 
 > [!WARNING]
-> **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.2) getestet, die Windows- und
+> **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.1) getestet, die Windows- und
 > Mac-Version noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
 
 > [!IMPORTANT]

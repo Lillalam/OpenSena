@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import __version__, appcore, i18n, install, prompt_texts, vp
+from . import __version__, appcore, dfu, hid30k, i18n, install, prompt_texts, vp
 
 IS_BETA = "beta" in __version__ or "rc" in __version__
 
@@ -367,7 +367,7 @@ class StartPage(QWidget):
             extra = " · " + _("in update mode") if d["update_mode"] else ""
             if d.get("installed"):
                 extra += " · " + _("installed firmware: {version}",
-                                     version=".".join(map(str, d["installed"][:3])))
+                                     version=hid30k.version_text(d["installed"]))
             self.step_dev.update_state("ok", f"{d['name']} (USB {d['usb_id']}){extra}")
         else:
             self.step_dev.update_state(
@@ -421,6 +421,12 @@ class FirmwarePage(QWidget):
         self.lang.setCurrentIndex(max(0, self.lang.findData(
             win.settings.value("server_language", "German" if i18n.language() == "de" else "English"))))
         row.addWidget(self.lang)
+        row.addWidget(QLabel(_("Version:")))
+        self.version = QComboBox()
+        self.version.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.version.setToolTip(_("“Check for updates” also lists the older versions Sena still offers."))
+        self.version.addItem(_("newest"), None)
+        row.addWidget(self.version)
         self.check_btn = QPushButton(_("Check for updates"))
         self.dl_btn = primary(_("Download"))
         row.addWidget(self.check_btn)
@@ -466,15 +472,13 @@ class FirmwarePage(QWidget):
                       "No device is opened."))
         row = QHBoxLayout()
         self.plan_btn = QPushButton(_("Show dry run …"))
-        self.flash_btn = QPushButton("🔒 " + _("Install"))
-        self.flash_btn.setEnabled(False)
-        self.flash_btn.setToolTip(_("The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”."))
+        self.flash_btn = QPushButton(_("Install firmware …"))
         row.addWidget(self.plan_btn)
         row.addWidget(self.flash_btn)
         row.addStretch(1)
         c.addLayout(row)
-        c.addWidget(QLabel(_("The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”."),
-                           objectName="muted", wordWrap=True))
+        self.flash_note = QLabel("", objectName="muted", wordWrap=True)
+        c.addWidget(self.flash_note)
         lay.addWidget(f)
         lay.addStretch(1)
 
@@ -487,6 +491,7 @@ class FirmwarePage(QWidget):
         self.open_btn.clicked.connect(self.open_file)
         self.cache_btn.clicked.connect(self.load_cached)
         self.plan_btn.clicked.connect(self.show_plan)
+        self.flash_btn.clicked.connect(self.install)
         self.lang.currentIndexChanged.connect(
             lambda: win.settings.setValue("server_language", self.lang.currentData()))
 
@@ -525,25 +530,66 @@ class FirmwarePage(QWidget):
             if fw and fw["path"] == item["path"]:
                 self.cache.setCurrentIndex(self.cache.count() - 1)
         self.cache_btn.setEnabled(self.cache.count() > 0)
+        can = install.firmware_available(core.session)
+        self.flash_btn.setEnabled(can)
+        self.flash_btn.setText(("" if can else "🔒 ") + _("Install firmware …"))
+        self.flash_note.setText(
+            _("Installs the loaded firmware completely, including your own voice prompts. "
+              "Newer and older versions are possible.") if can else
+            _("The main firmware can only be installed on the 30K V2 under Linux.") if dfu.REAL_FLASH_ENABLED else
+            _("The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”."))
+
+    def install(self):
+        if install.firmware_available(self.win.core.session):
+            self.win.run_install(FirmwareDialog(self.win))
+
+    def compare_installed(self, entries) -> str:
+        dev = next((d for d in (self.win.dev_info or {}).get("devices", [])
+                    if d.get("installed") and d.get("model") == self.win.core.model), None)
+        if not dev or not entries or dev["pid"] != hid30k.PID_30K_V2_APP:
+            return ""
+        have = hid30k.version_key(dev["installed"])
+        new = tuple(int(x) for x in entries[0].version.split(".")) + (0, 0)
+        return "<br>" + (_("Your headset has {v}: an update is available.") if have < new[:3] else
+                         _("Your headset has {v}: up to date.")).format(v=hid30k.version_text(dev["installed"]))
+
+    def set_versions(self, entries):
+        """Auswahl füllen: neueste zuerst, danach die älteren."""
+        old = self.version.currentText()
+        self.version.clear()
+        for i, e in enumerate(entries):
+            self.version.addItem(e.version + (f" ({_('newest')})" if i == 0 else ""), e)
+        self.version.setCurrentIndex(max(0, self.version.findText(old)))
 
     def check(self):
         model, lang = self.win.core.model, self.server_language()
         self.say(_("Asking Sena's server …"))
         self.check_btn.setEnabled(False)
 
-        def done(r):
+        def done(res):
+            r, entries = res
             self.check_btn.setEnabled(True)
+            if entries and model == self.win.core.model:
+                self.set_versions(entries)
             fw = self.win.core.session.info() if self.win.core.session else None
             have = fw and fw["file"] == r["file"]
             self.say(
                 _("Newest version: <b>{v}</b> ({file})", v=r["version"], file=r["file"])
-                + ("  ✓ " + _("already loaded") if have else ""))
+                + ("  ✓ " + _("already loaded") if have else "")
+                + self.compare_installed(entries))
 
         def failed(msg):
             self.check_btn.setEnabled(True)
             self.say("")
             self.win.error(_("Could not reach Sena's update server."), msg)
-        run_task(self, lambda report: self.win.core.check(model, lang), done, failed)
+
+        def work(_report):
+            r = self.win.core.check(model, lang)
+            try:
+                return r, fs.revisions_for_model(model, timeout=20)
+            except Exception:                             # nur die Liste älterer Versionen fehlt
+                return r, []
+        run_task(self, work, done, failed)
 
     def open_file(self):
         path, _f = QFileDialog.getOpenFileName(self, _("Open firmware file"), os.path.expanduser("~"),
@@ -566,7 +612,7 @@ class FirmwarePage(QWidget):
         dlg.resize(760, 520)
         v = QVBoxLayout(dlg)
         if p["supported"]:
-            v.addWidget(QLabel(_("{n} steps · no device is opened. Installing is still disabled.",
+            v.addWidget(QLabel(_("{n} steps · no device is opened.",
                                  n=len(p["steps"])), wordWrap=True))
             text = "\n".join(f"{i:2}. {s}" for i, s in enumerate(p["steps"], 1))
         else:
@@ -988,7 +1034,7 @@ class InstallDialog(QDialog):
 
         def work(report):
             with core.lock:
-                job = install.prepare(core.session, info)
+                job = self.prepare(core, info)
             res = self.runner(job, report)
             try:
                 install.remember(core.cache_dir, job)
@@ -996,6 +1042,10 @@ class InstallDialog(QDialog):
                 pass                                      # nur die Merkhilfe fehlt, aufgespielt ist es
             return res
         run_task(self, work, self.finished_ok, self.finished_error, self.progress)
+
+    @staticmethod
+    def prepare(core, info):
+        return install.prepare(core.session, info)
 
     def progress(self, p):
         stage, done, total = p
@@ -1051,6 +1101,89 @@ class InstallDialog(QDialog):
     def reject(self):                                     # auch Esc und Fenster-X
         if not self.running:
             super().reject()
+
+
+class FirmwareDialog(InstallDialog):
+    """Ganze Firmware übertragen (alle drei Module, neuer oder älter)."""
+
+    def __init__(self, win: "MainWindow", runner: Callable = install.run_firmware):
+        super().__init__(win, runner)
+        s = win.core.session
+        self.want = install.firmware_version(s)
+        dev = next((d for d in (win.dev_info or {}).get("devices", []) if d.get("installed")), None)
+        have = hid30k.version_key(dev["installed"]) if dev else None
+        want = hid30k.version_key(self.want)
+        v = hid30k.version_text(self.want)
+        self.setWindowTitle(_("Install firmware"))
+        self.title.setText(_("Install firmware {v} on your 30K V2?", v=v))
+        what = []
+        if have:
+            what.append(_("Installed now: {v}", v=hid30k.version_text(dev["installed"]))
+                        + (" – " + _("the same version") if have == want else
+                           " – " + _("this goes back to an older version") if have > want else ""))
+        what += [_("Takes about 10 minutes. The headset restarts by itself during this time."),
+                 _("Do not unplug or switch off the headset, and keep the computer on. An interruption can "
+                   "leave the headset unusable."),
+                 _("Voice prompts: {n} of your changes are included. Sounds you installed earlier are only "
+                   "kept if they are in this file.", n=len(s.replacements)),
+                 _("At your own risk: this is not an official Sena tool.")]
+        self.text.setText("• " + "\n• ".join(what))
+        if have != want:                             # andere Version: Originale unterscheiden sich ohnehin
+            self.warn.hide()
+        self.sure = QCheckBox(_("The headset is charged and the cable sits firmly."))
+        self.layout().insertWidget(self.layout().indexOf(self.bar), self.sure)
+        self.go_btn.setEnabled(False)
+        self.sure.toggled.connect(self.go_btn.setEnabled)
+
+    @staticmethod
+    def prepare(core, info):
+        return install.prepare_firmware(core.session, info, core.cache_dir)
+
+    def start(self):
+        if not self.sure.isChecked():
+            return
+        self.sure.hide()
+        super().start()
+
+    def progress(self, p):
+        stage, done, total = p
+        if stage == "write":
+            self.bar.setRange(0, max(1, total))
+            self.bar.setValue(done)
+            self.step.setText(_("Transferring the firmware …"))
+            return
+        self.sending = self.sending or stage != "check"
+        self.bar.setRange(0, 0)
+        self.step.setText({"check": _("Checking the headset …"),
+                           "chip_restart": _("The second chip restarts …"),
+                           "finish": _("Finishing …"),
+                           "restart": _("The headset restarts. This takes about a minute …")}.get(
+                               stage, _("The headset is making room. This takes about 40 seconds; "
+                                        "nothing seems to happen.")))
+        self._fit()
+
+    def finished_ok(self, res):
+        super().finished_ok(res)
+        got = tuple(res.get("version") or ())
+        v = hid30k.version_text(got) if got else ""
+        if got[:4] == self.want[:4]:
+            self.text.setText(_("The headset now runs firmware {v}. Switch it off and on again once.", v=v))
+        elif got:
+            self.title.setText(_("Transferred, but not active"))
+            self.text.setText(_("Everything was transferred, but the headset still reports firmware {v}. Switch "
+                                "it off and on again, plug it in and look at the start page.", v=v))
+        else:
+            self.text.setText(_("Everything was transferred, but the headset did not report its version. Switch "
+                                "it off and on again, plug it in and look at the start page."))
+        self._fit()
+
+    def finished_error(self, msg: str):
+        super().finished_error(msg)
+        if self.sending:
+            self.text.setText(_("The transfer was interrupted. Leave the headset plugged in and try again. If it "
+                                "no longer responds, repair it with Sena's own program under Windows.")
+                              + "\n\n" + msg)
+            self._fit()
 
 
 class PromptsPage(QWidget):
@@ -1695,6 +1828,8 @@ class MainWindow(QMainWindow):
     def set_model(self, key: str):
         with self.core.lock:
             self.core.model = key
+            self.firmware.version.clear()
+            self.firmware.version.addItem(_("newest"), None)
             pid = appcore.MODELS[key][1]
             if self.core.session is None or self.core.session.model_pid != pid:
                 self.core.session = None
@@ -1711,6 +1846,9 @@ class MainWindow(QMainWindow):
     def download_latest(self):
         model, lang = self.core.model, self.firmware.server_language()
         fp = self.firmware
+        chosen = fp.version.currentData()
+        if chosen is not None and (chosen.model != model or fp.version.currentIndex() == 0):
+            chosen = None                                 # „neueste“ immer frisch beim Server erfragen
         self.goto(1)
         fp.dl_btn.setEnabled(False)
         fp.prog.setValue(0)
@@ -1718,7 +1856,7 @@ class MainWindow(QMainWindow):
         fp.say(_("Asking Sena's server …"))
 
         def work(report):
-            e = fs.latest_for_model(model, language=lang, timeout=20)
+            e = chosen or fs.latest_for_model(model, language=lang, timeout=20)
             report(("file", e.filename, e.version))
             last = [-1]
 
@@ -1728,6 +1866,8 @@ class MainWindow(QMainWindow):
                     last[0] = pct
                     report(("pct", pct))
             r = fs.fetch_firmware(e, self.core.cache_dir, progress=prog)
+            if r.get("checksum"):
+                install.remember_official(self.core.cache_dir, r["path"])
             self.core.load(r["path"])
             return r
 
