@@ -118,5 +118,10 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --generate-notes
+            # v0.1.0-beta.1 usw.: als Vorabversion (Pre-release) markieren
+            pre=""
+            case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" \
+              --generate-notes $pre --notes-start-tag "" 2>/dev/null \
+              || gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --generate-notes $pre
           fi

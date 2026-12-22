@@ -26,6 +26,17 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__, appcore, i18n, vp
+
+IS_BETA = "beta" in __version__ or "rc" in __version__
+
+
+def display_path(path: str) -> str:
+    """Pfad ohne Benutzerordner anzeigen (~/…), z. B. für Screenshots in Fehlerberichten."""
+    home = os.path.expanduser("~")
+    p = os.path.abspath(path)
+    if home and home != os.sep and (p == home or p.startswith(home + os.sep)):
+        return "~" + p[len(home):]
+    return p
 from . import firmware_server as fs
 from .i18n import _, num
 
@@ -939,6 +950,14 @@ class AboutPage(QWidget):
                         "Firmware is downloaded from Sena's servers and is not part of this app. "
                         "Use at your own risk."), wordWrap=True, objectName="muted")
         c.addWidget(disc)
+        if IS_BETA:
+            beta = _("Beta version: not yet tested on a real headset or on every system. "
+                     "Please report problems.")
+            if REPO_URL:
+                beta += f' <a href="{REPO_URL}/issues">' + _("Report a problem") + "</a>"
+            self.beta_lbl = QLabel(beta, wordWrap=True, openExternalLinks=True)
+            self.beta_lbl.setStyleSheet("color: #b45309;")
+            c.addWidget(self.beta_lbl)
         if REPO_URL:
             c.addWidget(QLabel(f'<a href="{REPO_URL}">{REPO_URL}</a>', openExternalLinks=True))
         lic = _("License: MIT. Uses Qt and PySide6 (LGPL-3.0), Python (PSF) and other components "
@@ -976,7 +995,7 @@ class AboutPage(QWidget):
             _("Audio playback: {x}", x=os.path.basename(player[0]) if player else
               ("winsound" if sys.platform == "win32" else _("not available"))),
             _("Audio conversion: {x}", x="ffmpeg" if ffmpeg else _("WAV only (ffmpeg not found)")),
-            _("Firmware cache: {d}", d=win.core.cache_dir),
+            _("Firmware cache: {d}", d=display_path(win.core.cache_dir)),
         ]
         info = QLabel("<br>".join(lines), wordWrap=True, objectName="muted")
         info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -1021,7 +1040,7 @@ class MainWindow(QMainWindow):
         self.dev_info: Optional[dict] = None
         self._last_scan = None
         self.player = Player(self)
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(f"{APP_NAME} (Beta)" if IS_BETA else APP_NAME)
         self.setWindowIcon(QIcon(ICON_PATH))
         self.resize(1080, 760)
         geo = settings.value("geometry")

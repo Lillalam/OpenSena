@@ -12,6 +12,10 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
 
 ![SDM Linux – Sprachansagen](docs/screenshots/prompts-de.png)
 
+> [!WARNING]
+> **Beta.** Diese erste Version ist noch nicht an einem echten Headset getestet, die Windows- und
+> Mac-Version auch noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
+
 > [!IMPORTANT]
 > SDM Linux ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
 > **Das Aufspielen auf das Headset ist in dieser Version gesperrt**, weil der Ablauf noch nicht an
@@ -50,7 +54,7 @@ Deutsch und Englisch, hell und dunkel.
 
 ## Herunterladen
 
-Die Datei für dein System aus dem [neuesten Release](../../releases/latest) laden:
+Die Datei für dein System von der [Release-Seite](../../releases) laden (derzeit eine **Beta**-Version):
 
 | System | Datei | Starten |
 |---|---|---|

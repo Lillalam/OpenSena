@@ -12,6 +12,10 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
 ![SDM Linux – voice prompts](docs/screenshots/prompts-en.png)
 
+> [!WARNING]
+> **Beta.** This first version has not yet been tested on a real headset, and the Windows and macOS
+> versions not yet on real computers. Please [report problems](../../issues) – that helps a lot.
+
 > [!IMPORTANT]
 > SDM Linux is an **unofficial** project, not made by or affiliated with Sena Technologies.
 > **Installing firmware on the headset is disabled** in this version: the update procedure has not
@@ -49,7 +53,7 @@ procedure, English and German, light and dark mode.
 
 ## Download
 
-Get the file for your system from the [latest release](../../releases/latest):
+Get the file for your system from the [releases page](../../releases) (currently a **beta** version):
 
 | System | File | How to start |
 |---|---|---|

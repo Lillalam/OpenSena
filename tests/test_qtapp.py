@@ -196,6 +196,23 @@ class TestAppCore(unittest.TestCase):
         self.assertIn("| 6.22.3 |", notes)
         self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", (lic / "LGPL-3.0-only.txt").read_text())
 
+    def test_beta_version_and_paths(self):
+        import sdm_linux
+        self.assertIn("beta", sdm_linux.__version__)
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+        try:
+            import build_macos
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(build_macos.apple_version("0.1.0-beta.1"), "0.1.0")
+        self.assertEqual(build_macos.apple_version("1.2"), "1.2")
+        if HAVE_QT:
+            from sdm_linux import qtapp
+            home = os.path.expanduser("~")
+            self.assertEqual(qtapp.display_path(os.path.join(home, ".cache", "x")),
+                             "~" + os.sep + os.path.join(".cache", "x"))
+            self.assertEqual(qtapp.display_path(os.sep + "opt"), os.sep + "opt")
+
     def test_default_cache_dir(self):
         from sdm_linux import firmware_server as fs
         with mock.patch.object(sys, "platform", "win32"), \

@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import platform
 import plistlib
+import re
 import shutil
 import struct
 import subprocess
@@ -58,6 +59,12 @@ def make_icns(svg: str, out: str) -> None:
         fh.write(b"icns" + struct.pack(">I", 8 + len(body)) + body)
 
 
+def apple_version(ver: str) -> str:
+    """Apple verlangt reine Zahlen (0.1.0-beta.1 → 0.1.0)."""
+    m = re.match(r"\d+(?:\.\d+){0,2}", ver)
+    return m.group(0) if m else "0.0.0"
+
+
 def build() -> str:
     ver = version()
     arch = platform.machine() or "arm64"
@@ -87,7 +94,8 @@ def build() -> str:
         info = plistlib.load(fh)
     info.update({
         "CFBundleDisplayName": APP, "CFBundleName": APP,
-        "CFBundleShortVersionString": ver, "CFBundleVersion": ver,
+        "CFBundleShortVersionString": apple_version(ver), "CFBundleVersion": apple_version(ver),
+        "SDMVersion": ver,
         "NSHighResolutionCapable": True, "LSApplicationCategoryType": "public.app-category.utilities",
         "NSHumanReadableCopyright": "MIT License · unofficial, not affiliated with Sena Technologies",
     })

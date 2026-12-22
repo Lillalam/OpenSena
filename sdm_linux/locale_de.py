@@ -233,4 +233,8 @@ DE: dict[str, str] = {
         "Lizenz: MIT. Verwendet Qt und PySide6 (LGPL-3.0), Python (PSF) und weitere Bestandteile "
         "unter ihren eigenen Lizenzen.",
     "Third-party licenses": "Lizenzen der Bestandteile",
+    "Beta version: not yet tested on a real headset or on every system. Please report problems.":
+        "Beta-Version: noch nicht an einem echten Headset und nicht auf jedem System getestet. "
+        "Probleme bitte melden.",
+    "Report a problem": "Problem melden",
 }
