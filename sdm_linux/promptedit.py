@@ -10,7 +10,8 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from typing import Optional
 
 from . import hid30k, vp
@@ -36,6 +37,23 @@ class Replacement:
         return {"lang": self.lang, "num": self.num, "source": self.source_name,
                 "targets": list(self.targets), "seconds": round(self.seconds, 3),
                 "trimmed": self.trimmed, "gain_db": self.gain_db}
+
+
+#: Dateiendungen, die beim Ordner-Import als Ansage gelten
+AUDIO_EXTS = (".wav", ".mp3", ".ogg", ".oga", ".opus", ".flac", ".m4a", ".aac",
+              ".aif", ".aiff", ".wma", ".webm")
+_NUM_NAME = re.compile(r"^0*(\d+)(?:\D.*)?$")       # „5.wav“, „05.wav“, „5 hallo.mp3“
+
+
+@dataclass
+class ImportResult:
+    replaced: list = field(default_factory=list)     # Replacement
+    unchanged: int = 0                                # unveränderte Exportdateien
+    skipped: list = field(default_factory=list)      # (Datei relativ, Grund)
+
+    def to_dict(self) -> dict:
+        return {"replaced": [r.to_dict() for r in self.replaced], "unchanged": self.unchanged,
+                "skipped": [{"file": f, "reason": why} for f, why in self.skipped]}
 
 
 def _short(path: str) -> str:
@@ -159,14 +177,16 @@ class PromptSession:
 
     def prepare_samples(self, lang: str, num: int, samples: list[int], *, source_name: str,
                         gain_db: float = 0.0, trim: bool = True,
-                        all_languages: bool = False) -> Replacement:
+                        all_languages: bool = False, keep_level: bool = False) -> Replacement:
         if not samples:
             raise EditError(_("The audio file is empty"))
         if not -24.0 <= gain_db <= 24.0:
             raise EditError(_("Volume must be between -24 and +24 dB"))
         targets = self.targets_for(lang, num, all_languages=all_languages)
-        ref = self.original_samples(lang, num)
-        samples = vp.match_level(samples, ref, gain_db=gain_db)
+        if keep_level:
+            samples = vp.apply_gain(samples, gain_db)
+        else:
+            samples = vp.match_level(samples, self.original_samples(lang, num), gain_db=gain_db)
         cap = min(self.img.capacity(t) for t in targets)
         trimmed = False
         if trim and len(samples) > cap * 2:
@@ -194,6 +214,91 @@ class PromptSession:
             raise EditError(_("Cannot read the audio file: {err}", err=exc)) from exc
         return self.prepare_samples(lang, num, samples,
                                     source_name=source_name or os.path.basename(audio_path), **kw)
+
+    # --- Ordner-Import ------------------------------------------------------------
+    def scan_folder(self, folder: str, *, lang: Optional[str] = None) -> list[tuple[str, int, str]]:
+        """Findet Ansage-Dateien in einem Ordner → ``[(Sprache oder 'ALL', Nummer, Pfad)]``.
+
+        Aufbau wie beim Export: ``ORDNER/<SPRACHE>/<Nummer>.wav`` (auch MP3 usw.),
+        ``ORDNER/ALL/<Nummer>.*`` gilt für alle Sprachen. Liegen die Dateien direkt im
+        gewählten Ordner, zählt sein Name als Sprache (z. B. „GM“), sonst ``lang``.
+        """
+        langs = {code.upper() for code in self.img.languages()} | {"ALL"}
+
+        def audio_files(d: str) -> list[tuple[int, str]]:
+            out = []
+            for name in sorted(os.listdir(d)):
+                full = os.path.join(d, name)
+                stem, ext = os.path.splitext(name)
+                m = _NUM_NAME.match(stem)
+                if m and ext.lower() in AUDIO_EXTS and os.path.isfile(full):
+                    out.append((int(m.group(1)), full))
+            return out
+
+        if not os.path.isdir(folder):
+            raise EditError(_("Folder not found: {path}", path=folder))
+        found: list[tuple[str, int, str]] = []
+        direct = audio_files(folder)
+        if direct:
+            own = os.path.basename(os.path.normpath(folder)).upper()
+            code = own if own in langs else (lang or "").upper()
+            if code not in langs:
+                raise EditError(_("Which language? Name the folder after the language (e.g. GM) "
+                                  "or choose the language first."))
+            found += [(code, n, p) for n, p in direct]
+        for name in sorted(os.listdir(folder)):
+            sub = os.path.join(folder, name)
+            if os.path.isdir(sub) and name.upper() in langs:
+                found += [(name.upper(), n, p) for n, p in audio_files(sub)]
+        found.sort(key=lambda t: (t[0] != "ALL", t[0], t[1]))     # ALL zuerst, Sprachen gewinnen
+        return found
+
+    def import_folder(self, folder: str, *, lang: Optional[str] = None, gain_db: float = 0.0,
+                      trim: bool = True, keep_level: bool = False, report=None) -> ImportResult:
+        """Spielt alle geänderten Dateien eines (Export-)Ordners auf einmal ein.
+
+        Unveränderte Exportdateien (8 kHz mono, gleiche Samples wie das Original) werden
+        übersprungen; Fehler einzelner Dateien halten den Rest nicht auf.
+        """
+        entries = self.scan_folder(folder, lang=lang)
+        if not entries:
+            raise EditError(_("No sound files found. Expected files like GM/5.wav (as exported)."))
+        res = ImportResult()
+        seen: set = set()
+        for i, (code, num, path) in enumerate(entries):
+            rel = os.path.relpath(path, folder)
+            if report:
+                report((i, len(entries), rel))
+            if (code, num) in seen:
+                res.skipped.append((rel, _("more than one file for this prompt")))
+                continue
+            seen.add((code, num))
+            all_langs = code == "ALL"
+            base = code
+            if all_langs:
+                base = next((L for L in ("EN", *self.img.languages()) if L in self.img.languages()
+                             and num in self.img.prompt_ids(L)), None)
+                if base is None:
+                    res.skipped.append((rel, _("prompt {num} does not exist", num=num)))
+                    continue
+            elif num not in self.img.prompt_ids(code):
+                res.skipped.append((rel, _("prompt {num} does not exist", num=num)))
+                continue
+            try:
+                if path.lower().endswith(".wav") and not all_langs:
+                    try:
+                        samples, rate, channels = vp.read_wav(path)
+                    except vp.VpError:
+                        samples, rate, channels = [], 0, 0
+                    if rate == vp.RATE and channels == 1 and samples == self.original_samples(code, num):
+                        res.unchanged += 1
+                        continue
+                res.replaced.append(self.prepare_file(
+                    base, num, path, source_name=rel, gain_db=gain_db, trim=trim,
+                    all_languages=all_langs, keep_level=keep_level))
+            except EditError as exc:
+                res.skipped.append((rel, str(exc)))
+        return res
 
     def remove(self, lang: str, num: int) -> None:
         path = self._path(lang, num)

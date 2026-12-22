@@ -30,8 +30,17 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
 3. **Speichern** – **Neue Firmware speichern …** schreibt eine neue `.img`-Datei, alle Prüfsummen
    werden neu berechnet. Das Original bleibt unverändert.
 
-Außerdem: alle Ansagen einer Sprache als WAV exportieren (praktisch als Vorlage für eigene
-Aufnahmen), in die Firmware hineinschauen (Bestandteile und Prüfsummen), Probelauf des Updates,
+**Viele Ansagen auf einmal:** *Als WAV exportieren …* speichert alle Ansagen einer Sprache als
+`GM/0.wav`, `GM/1.wav`, … – in Audacity oder einem anderen Audioprogramm bearbeiten oder ersetzen,
+dann holt *Ordner importieren …* alle geänderten Dateien auf einmal zurück (ein Ordner `ALL/` gilt
+für alle Sprachen).
+
+Klangqualität: Sounds werden mit sauberem Anti-Aliasing-Filter umgerechnet und mit einem
+vorausschauenden (Trellis-)ADPCM-Kodierer kodiert – weniger Rauschen als mit einem einfachen
+Kodierer. Für WAV-Dateien (8–32 Bit, Float) braucht es keine Zusatzsoftware, auf dem Mac auch nicht
+für MP3/M4A.
+
+Außerdem: in die Firmware hineinschauen (Bestandteile und Prüfsummen), Probelauf des Updates,
 Deutsch und Englisch, hell und dunkel.
 
 | Headset | Eigene Ansagen | Neueste Firmware von Sena | Aufspielen aufs Headset |
@@ -99,6 +108,9 @@ Im Linux-AppImage steckt auch das Kommandozeilenwerkzeug:
 ./SDM_Linux-*-x86_64.AppImage --help
 ./SDM_Linux-*-x86_64.AppImage update --check --model 30KV2      # neueste Version bei Sena
 ./SDM_Linux-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang GM
+./SDM_Linux-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img ansagen/ --lang GM
+#   … ansagen/GM/*.wav bearbeiten …
+./SDM_Linux-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img ansagen/ meine-firmware.img --trim
 ```
 
 Details: [docs/TECHNIK.de.md](docs/TECHNIK.de.md).

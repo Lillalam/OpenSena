@@ -3,6 +3,7 @@
 Qt-Tests laufen nur, wenn PySide6 installiert ist (z. B. ``.venv/bin/python -m unittest``).
 Es wird nie ein Gerät geöffnet und nichts aus dem Netz geladen.
 """
+import math
 import os
 import pathlib
 import shutil
@@ -390,6 +391,34 @@ class TestQtWindow(QtCase):
             self.win.prompts.export()
             wait_tasks(self.win.prompts)
         self.assertEqual(sorted(os.listdir(os.path.join(d, "EN"))), ["0.wav", "1.wav"])
+
+    def test_import_folder_roundtrip(self):
+        p = self.win.prompts
+        d = os.path.join(self.tmp, "export")
+        os.makedirs(d)
+        with mock.patch.object(QFileDialog, "getExistingDirectory", return_value=d):
+            p.export()
+            wait_tasks(p)
+            p.import_folder()                             # unverändert → nichts ersetzt
+            wait_tasks(p)
+        self.assertEqual(self.errors, [])
+        self.assertEqual(len(self.core.session.replacements), 0)
+        vp.write_wav(os.path.join(d, "EN", "0.wav"), [int(3000 * math.sin(i / 3)) for i in range(1600)])
+        vp.write_wav(os.path.join(d, "EN", "7.wav"), [0] * 800)            # gibt es nicht
+        with mock.patch.object(QMessageBox, "warning") as warn:
+            p.import_folder(os.path.join(d, "EN"))
+            self.assertFalse(p.import_btn.isEnabled())
+            wait_tasks(p)
+        self.assertTrue(p.import_btn.isEnabled())
+        self.assertEqual(len(self.core.session.replacements), 1)
+        self.assertIsNotNone(p.rows[0]["replacement"])
+        self.assertIn("7.wav", warn.call_args[0][2])
+        empty = os.path.join(self.tmp, "leer")
+        os.makedirs(empty)
+        p.import_folder(empty)
+        wait_tasks(p)
+        self.assertTrue(self.errors)
+        self.assertTrue(p.import_btn.isEnabled())
 
     def test_dry_run_dialog(self):
         seen = {}

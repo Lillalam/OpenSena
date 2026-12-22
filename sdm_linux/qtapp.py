@@ -667,9 +667,14 @@ class PromptsPage(QWidget):
         self.changed = QLabel("")
         foot.addWidget(self.changed, 1)
         self.export_btn = QPushButton(_("Export as WAV …"))
+        self.export_btn.setToolTip(_("Saves all prompts of this language as WAV files, e.g. to edit "
+                                     "them in Audacity and import the folder again."))
+        self.import_btn = QPushButton(_("Import folder …"))
+        self.import_btn.setToolTip(_("Imports all changed sound files from a folder at once "
+                                     "(laid out like the export: GM/5.wav, …)."))
         self.reset_btn = QPushButton(_("Reset all"))
         self.save_btn = primary(_("Save new firmware …"))
-        for w in (self.export_btn, self.reset_btn, self.save_btn):
+        for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn):
             foot.addWidget(w)
         lay.addLayout(foot)
         self.stack.addWidget(main)
@@ -679,6 +684,7 @@ class PromptsPage(QWidget):
         self.gain.valueChanged.connect(lambda v: self.gain_lbl.setText(f"{v:+d} dB" if v else "0 dB"))
         self.table.fileDropped.connect(lambda row, path: self.replace(self.rows_shown[row]["num"], path))
         self.export_btn.clicked.connect(self.export)
+        self.import_btn.clicked.connect(self.import_folder)
         self.reset_btn.clicked.connect(self.reset_all)
         self.save_btn.clicked.connect(self.save)
         win.player.changed.connect(lambda _k: self.fill())
@@ -841,6 +847,43 @@ class PromptsPage(QWidget):
             return out
         run_task(self, work, lambda out: self.win.status(_("Exported to {d}", d=out)),
                  lambda m: self.win.error(_("Export failed."), m))
+
+    def import_folder(self, folder: Optional[str] = None):
+        if folder is None:
+            start = self.win.settings.value("import_dir", "") or os.path.expanduser("~")
+            folder = QFileDialog.getExistingDirectory(self, _("Import sound files from …"), start)
+            if not folder:
+                return
+            self.win.settings.setValue("import_dir", folder)
+        core, lang = self.win.core, self.lang_code
+        opts = dict(lang=lang, gain_db=float(self.gain.value()), trim=self.trim.isChecked())
+        self.import_btn.setEnabled(False)
+        self.win.status(_("Importing …"))
+
+        def work(report):
+            with core.lock:
+                return core.session.import_folder(folder, report=report, **opts)
+
+        def progress(p):
+            i, total, name = p
+            self.win.status(_("Importing {i} of {n}: {file}", i=i + 1, n=total, file=name))
+
+        def done(res):
+            self.import_btn.setEnabled(True)
+            msg = _("{r} replaced, {u} unchanged, {s} skipped",
+                    r=len(res.replaced), u=res.unchanged, s=len(res.skipped))
+            self.win.status(msg)
+            self.reload()
+            if res.skipped:
+                lines = "\n".join(f"• {f}: {why}" for f, why in res.skipped[:15])
+                if len(res.skipped) > 15:
+                    lines += "\n…"
+                QMessageBox.warning(self, _("Some files were skipped"), msg + "\n\n" + lines)
+
+        def failed(m):
+            self.import_btn.setEnabled(True)
+            self.win.error(_("Import failed."), m)
+        run_task(self, work, done, failed, progress)
 
     def save(self):
         s = self.win.core.session

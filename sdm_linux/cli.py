@@ -10,7 +10,7 @@ Unterbefehle::
     sdm-linux fw info DATEI
     sdm-linux fw extract DATEI ZIELORDNER
     sdm-linux fw rebuild ORDNER AUSGABE [--base DATEI]
-    sdm-linux prompts list|extract|replace …
+    sdm-linux prompts list|extract|replace|import …
 
 ``list`` und ``info`` sind hier vollständig implementiert (rein lesend).  Die
 übrigen Befehle delegieren an Protokollmodule, die separat entwickelt werden
@@ -466,7 +466,7 @@ def cmd_fw(args: argparse.Namespace) -> int:
 
 def cmd_prompts(args: argparse.Namespace) -> int:
     if args.prompts_cmd is None:
-        raise CLIError("Unterbefehl fehlt: 'prompts list', 'prompts extract' oder 'prompts replace'.",
+        raise CLIError("Unterbefehl fehlt: 'prompts list', 'extract', 'replace' oder 'import'.",
                        EXIT_USAGE)
     args.target = None
     args.confirmed = False
@@ -476,6 +476,9 @@ def cmd_prompts(args: argparse.Namespace) -> int:
             if "=" not in item:
                 raise CLIError(f"--set erwartet ID=DATEI, nicht {item!r}", EXIT_USAGE)
             _require_file(item.split("=", 1)[1])
+    if args.prompts_cmd == "import" and not Path(args.folder).expanduser().is_dir():
+        raise CLIError(f"Ordner nicht gefunden: {args.folder}", EXIT_USAGE)
+    if args.prompts_cmd in ("replace", "import"):
         out = Path(args.output).expanduser()
         if out.exists() and not args.force:
             raise CLIError(f"Ausgabedatei existiert bereits: {out} (mit --force überschreiben)")
@@ -564,7 +567,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_fw, fw_cmd=None)
 
     sp = sub.add_parser("prompts", help="Sprachansagen/Sounds der Firmware auflisten/exportieren/ersetzen")
-    psub = sp.add_subparsers(dest="prompts_cmd", metavar="list|extract|replace")
+    psub = sp.add_subparsers(dest="prompts_cmd", metavar="list|extract|replace|import")
     lang_help = "nur diese Sprache (EN, GM=Deutsch, FR, SP, IT, KR, JP, DC, RS, CN, FN)"
     q = psub.add_parser("list", help="enthaltene Ansagen auflisten")
     q.add_argument("firmware", metavar="FIRMWARE", help=".img von Sena oder vp.bin")
@@ -588,6 +591,22 @@ def build_parser() -> argparse.ArgumentParser:
                    help="vp.bin darf wachsen (Größe der Flash-Partition unbekannt!)")
     q.add_argument("--gain", type=float, default=0.0, metavar="DB",
                    help="Pegel relativ zur Original-Ansage in dB (Standard 0)")
+    q.add_argument("--force", action="store_true", help="vorhandene Ausgabedatei überschreiben")
+    q = psub.add_parser(
+        "import", help="bearbeiteten Export-Ordner auf einmal einspielen (flasht nicht)",
+        description="Spielt alle geänderten Dateien eines Ordners ein, aufgebaut wie beim Export: "
+                    "ORDNER/GM/5.wav, ORDNER/EN/12.mp3 … und ORDNER/ALL/5.wav für alle Sprachen. "
+                    "Unveränderte Exportdateien werden übersprungen. Ablauf: prompts extract → "
+                    "Dateien bearbeiten oder ersetzen (z. B. in Audacity) → prompts import.")
+    q.add_argument("firmware", metavar="FIRMWARE", help=".img von Sena oder vp.bin")
+    q.add_argument("folder", metavar="ORDNER")
+    q.add_argument("output", metavar="AUSGABE")
+    q.add_argument("--lang", metavar="SPRACHE",
+                   help="Sprache, wenn die Dateien direkt im Ordner liegen und er nicht so heißt")
+    q.add_argument("--trim", action="store_true", help="zu lange Ansagen auf den alten Platz kürzen")
+    q.add_argument("--gain", type=float, default=0.0, metavar="DB", help="Pegel in dB (Standard 0)")
+    q.add_argument("--keep-level", action="store_true",
+                   help="Pegel der Dateien behalten statt an die Original-Ansage anzugleichen")
     q.add_argument("--force", action="store_true", help="vorhandene Ausgabedatei überschreiben")
     sp.set_defaults(func=cmd_prompts, prompts_cmd=None)
 

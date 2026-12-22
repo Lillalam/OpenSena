@@ -404,6 +404,53 @@ def cli_prompts(args) -> int:
         return 2
 
 
+def _cli_import(args) -> int:
+    """``prompts import``: einen (bearbeiteten) Export-Ordner auf einmal einspielen."""
+    import hashlib
+    import os
+    from .promptedit import EditError, PromptSession
+
+    src = os.path.expanduser(args.firmware)
+    try:
+        session = PromptSession.open(src)
+        res = session.import_folder(os.path.expanduser(args.folder), lang=getattr(args, "lang", None),
+                                    gain_db=float(getattr(args, "gain", 0.0) or 0.0),
+                                    trim=bool(getattr(args, "trim", False)),
+                                    keep_level=bool(getattr(args, "keep_level", False)))
+    except EditError as exc:
+        print(f"Fehler: {exc}")
+        return 2
+    for rep in res.replaced:
+        extra = ", gekürzt" if rep.trimmed else ""
+        where = "alle Sprachen" if len(rep.targets) > 1 and rep.source_name.upper().startswith("ALL") \
+            else ", ".join(_short_target(t) for t in rep.targets)
+        print(f"  ersetzt  {rep.source_name}: {rep.seconds:.2f} s → {where}{extra}")
+    for f, why in res.skipped:
+        print(f"  übersprungen  {f}: {why}")
+    print(f"{len(res.replaced)} ersetzt, {res.unchanged} unverändert, {len(res.skipped)} übersprungen.")
+    if not res.replaced:
+        print("Nichts geändert – keine neue Datei geschrieben.")
+        return 1
+    out_blob = session.build()
+    dest = os.path.expanduser(args.output)
+    tmp = dest + ".part"
+    with open(tmp, "wb") as fh:
+        fh.write(out_blob)
+    os.replace(tmp, dest)
+    rep = session.build_report(out_blob)
+    print(f"Geschrieben: {dest} ({rep['size']} B, {rep['changed_bytes']} Byte anders als das Original)")
+    print(f"  SHA-256 {hashlib.sha256(out_blob).hexdigest()}")
+    print("  Es wurde nichts auf ein Gerät geschrieben.")
+    return 0 if not res.skipped else 3
+
+
+def _short_target(path: str) -> str:
+    parts = path.strip("/").split("/")
+    if len(parts) == 2 and parts[0].endswith("_TARGET"):
+        return f"{parts[0][:-7]}/{parts[1].removesuffix('.prm')}"
+    return path
+
+
 def _cli_prompts(args) -> int:
     import dataclasses
     import hashlib
@@ -412,6 +459,8 @@ def _cli_prompts(args) -> int:
     from . import hid30k
     from . import vp as _vp
 
+    if args.prompts_cmd == "import":
+        return _cli_import(args)
     src = os.path.expanduser(args.firmware)
     with open(src, "rb") as fh:
         blob = fh.read()

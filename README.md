@@ -30,8 +30,16 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 3. **Save** – **Save new firmware …** writes a new `.img` file with all checksums recalculated.
    The original stays untouched.
 
-Also included: export all prompts of a language as WAV files (handy as a starting point for your
-own recordings), a look inside the firmware (modules and checksums), a dry run of the update
+**Editing many prompts at once:** *Export as WAV …* saves all prompts of a language as
+`GM/0.wav`, `GM/1.wav`, … – edit or replace them in Audacity or any audio editor, then
+*Import folder …* brings all changed files back in one go (a folder `ALL/` applies to every
+language).
+
+Audio quality: sounds are converted with a proper anti-aliasing filter and encoded with a
+look-ahead (trellis) ADPCM encoder for less noise than a simple encoder – no extra software needed
+for WAV files (8–32 bit, float), and on macOS also for MP3/M4A.
+
+Also included: a look inside the firmware (modules and checksums), a dry run of the update
 procedure, English and German, light and dark mode.
 
 | Headset | Custom prompts | Latest firmware from Sena | Installing on the headset |
@@ -98,6 +106,9 @@ The Linux AppImage also contains the command-line tool:
 ./SDM_Linux-*-x86_64.AppImage --help
 ./SDM_Linux-*-x86_64.AppImage update --check --model 30KV2      # newest version on Sena's server
 ./SDM_Linux-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang EN
+./SDM_Linux-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img prompts/ --lang EN
+#   … edit prompts/EN/*.wav …
+./SDM_Linux-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img prompts/ my-firmware.img --trim
 ```
 
 Details (in German): [docs/TECHNIK.de.md](docs/TECHNIK.de.md).

@@ -203,4 +203,30 @@ DE: dict[str, str] = {
     "Access rule installed. Unplug the headset and plug it in again.":
         "Zugriffsregel eingerichtet. Headset einmal ab- und wieder anstecken.",
     "The access rule could not be installed.": "Die Zugriffsregel konnte nicht eingerichtet werden.",
+    # Ordner-Import und Audio (0.2)
+    "Folder not found: {path}": "Ordner nicht gefunden: {path}",
+    "No sound files found. Expected files like GM/5.wav (as exported).":
+        "Keine Sounddateien gefunden. Erwartet werden Dateien wie GM/5.wav (wie beim Export).",
+    "Which language? Name the folder after the language (e.g. GM) or choose the language first.":
+        "Welche Sprache? Den Ordner nach der Sprache benennen (z. B. GM) oder zuerst die Sprache wählen.",
+    "more than one file for this prompt": "mehr als eine Datei für diese Ansage",
+    "prompt {num} does not exist": "Ansage {num} gibt es nicht",
+    "Saves all prompts of this language as WAV files, e.g. to edit them in Audacity and import the folder again.":
+        "Speichert alle Ansagen dieser Sprache als WAV-Dateien, z. B. um sie in Audacity zu bearbeiten "
+        "und den Ordner wieder zu importieren.",
+    "Import folder …": "Ordner importieren …",
+    "Imports all changed sound files from a folder at once (laid out like the export: GM/5.wav, …).":
+        "Spielt alle geänderten Sounddateien eines Ordners auf einmal ein (aufgebaut wie der Export: GM/5.wav, …).",
+    "Importing …": "Importiere …",
+    "{r} replaced, {u} unchanged, {s} skipped": "{r} ersetzt, {u} unverändert, {s} übersprungen",
+    "Import sound files from …": "Sounddateien importieren aus …",
+    "Importing {i} of {n}: {file}": "Importiere {i} von {n}: {file}",
+    "Import failed.": "Import fehlgeschlagen.",
+    "Some files were skipped": "Einige Dateien wurden übersprungen",
+    "This is not a WAV file.": "Das ist keine WAV-Datei.",
+    "The WAV file is damaged (no audio data).": "Die WAV-Datei ist beschädigt (keine Audiodaten).",
+    "Install ffmpeg (Windows: winget install ffmpeg, macOS: brew install ffmpeg) or save the sound as WAV.":
+        "ffmpeg installieren (Windows: winget install ffmpeg, macOS: brew install ffmpeg) oder den Sound als WAV speichern.",
+    "This WAV format is not supported ({bits} bit, format {tag}).":
+        "Dieses WAV-Format wird nicht unterstützt ({bits} Bit, Format {tag}).",
 }

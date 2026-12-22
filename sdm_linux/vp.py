@@ -42,6 +42,7 @@ from operator import xor
 from typing import Optional
 
 from . import prompts as _prompts
+from .i18n import _
 
 MAGIC = b"File"
 HEADER = 10
@@ -400,9 +401,94 @@ def decode_prompt(data: bytes) -> list[int]:
     return samples
 
 
-def encode_prompt(samples: list[int]) -> bytes:
+def _adpcm_tables() -> tuple[list[int], list[int]]:
+    """Je (Index, Nibble): vorzeichenbehaftete Änderung und nächster Index (wie der Dekoder)."""
+    diff, nidx = [], []
+    top = len(_prompts.STEP_TABLE) - 1
+    for idx, step in enumerate(_prompts.STEP_TABLE):
+        for nib in range(16):
+            d = step >> 3
+            if nib & 4:
+                d += step
+            if nib & 2:
+                d += step >> 1
+            if nib & 1:
+                d += step >> 2
+            diff.append(-d if nib & 8 else d)
+            nidx.append(min(top, max(0, idx + _prompts.INDEX_DELTA[nib])))
+    return diff, nidx
+
+
+_DIFF, _NIDX = _adpcm_tables()
+
+
+def adpcm_encode_trellis(samples: list[int], paths: int = 8) -> bytes:
+    """IMA-ADPCM mit Vorausschau („Trellis“): behält die `paths` besten Wege.
+
+    Statt je Sample gierig den nächstliegenden Wert zu nehmen, werden mehrere
+    Kodierwege parallel verfolgt und am Ende der mit dem kleinsten Gesamtfehler
+    gewählt. Ergibt bei Sprache etwa 2 dB weniger Kodierrauschen; der Datenstrom
+    bleibt normales IMA-ADPCM (der Dekoder im Headset ändert sich nicht).
+    Je Weg werden nur die gierige Stufe, ihre Nachbarn und um 0 beide Vorzeichen
+    probiert – so gut wie alle 16 Nibbles, aber etwa dreimal schneller.
+    """
+    steps, diff, nidx = _prompts.STEP_TABLE, _DIFF, _NIDX
+    live: list[tuple] = [(0, 0, 0, None)]            # (Fehler, Wert, Index, Verlauf)
+    for x in samples:
+        x = -32768 if x < -32768 else 32767 if x > 32767 else x
+        best: dict = {}
+        get = best.get
+        for err, v0, idx, hist in live:
+            d = x - v0
+            sign = 8 if d < 0 else 0
+            m = (abs(d) << 2) // steps[idx]
+            if m > 7:
+                m = 7
+            base = idx << 4
+            cands = [sign | m]
+            if m > 0:
+                cands.append(sign | (m - 1))
+            if m < 7:
+                cands.append(sign | (m + 1))
+            if m <= 1:
+                cands += [(8 - sign), (8 - sign) | 1]
+            for nib in cands:
+                v = v0 + diff[base + nib]
+                v = -32768 if v < -32768 else 32767 if v > 32767 else v
+                e = err + (x - v) * (x - v)
+                key = (v, nidx[base + nib])
+                old = get(key)
+                if old is None or e < old[0]:
+                    best[key] = (e, v, key[1], (nib, hist))
+        live = sorted(best.values(), key=lambda t: t[0])[:paths]
+    nibs: list[int] = []
+    hist = live[0][3]
+    while hist:
+        nibs.append(hist[0])
+        hist = hist[1]
+    nibs.reverse()
+    if len(nibs) % 2:
+        nibs.append(0)                                # wie das ADK-Werkzeug
+    return bytes((nibs[i] << 4) | nibs[i + 1] for i in range(0, len(nibs), 2))
+
+
+def encode_prompt(samples: list[int], *, paths: int = 8) -> bytes:
+    """Kodiert 8-kHz-Samples zu IMA-ADPCM für eine Ansage (gerade Byteanzahl).
+
+    ``paths=1`` = einfacher gieriger Kodierer (wie Senas/CSRs Werkzeug).
+    """
     payload, _ = _prompts.adpcm_encode(samples)
+    if paths > 1 and samples:
+        better = adpcm_encode_trellis(samples, paths)
+        # Absicherung: nie schlechter als der gierige Kodierer (Strahlsuche kann ihn verwerfen)
+        if _sq_err(samples, better) <= _sq_err(samples, payload):
+            payload = better
     return payload + (b"\0" if len(payload) % 2 else b"")
+
+
+def _sq_err(samples: list[int], payload: bytes) -> int:
+    dec = decode_prompt(payload)
+    return sum((a - b) * (a - b) for a, b in zip(samples, dec))
 
 
 def write_wav(path: str, samples: list[int], rate: int = RATE) -> None:
@@ -413,27 +499,135 @@ def write_wav(path: str, samples: list[int], rate: int = RATE) -> None:
         w.writeframes(struct.pack(f"<{len(samples)}h", *samples))
 
 
-def _resample_linear(samples: list[int], src: int, dst: int) -> list[int]:
-    """Einfacher Ersatz ohne ffmpeg: Tiefpass (gleitender Mittelwert) + linear."""
-    if src == dst:
+def _bessel_i0(x: float) -> float:
+    total, term, k = 1.0, 1.0, 1
+    while term > 1e-12 * total:
+        term *= (x / (2 * k)) ** 2
+        total += term
+        k += 1
+    return total
+
+
+def resample(samples: list[int], src: int, dst: int, *, zeros: int = 12,
+             cutoff: float = 0.92, beta: float = 8.0) -> list[int]:
+    """Abtastrate wandeln ohne ffmpeg: gefensterter Sinc-Tiefpass (Kaiser), mehrphasig.
+
+    Grenzfrequenz ``cutoff`` × halbe Zielrate (8 kHz → bis etwa 3,7 kHz), Sperrdämpfung
+    um 70 dB: Frequenzen über 4 kHz spiegeln sich nicht als Störtöne in die Ansage.
+    """
+    if src == dst or not samples:
         return list(samples)
-    k = max(1, round(src / dst))
-    if k > 1:
-        acc, out, s = 0, [], list(samples)
-        for i, x in enumerate(s):
-            acc += x - (s[i - k] if i >= k else 0)
-            out.append(acc / k)
-        samples = out
-    n = int(len(samples) * dst / src)
-    res = []
-    for j in range(n):
-        pos = j * src / dst
-        i = int(pos)
-        f = pos - i
-        a = samples[i]
-        b = samples[i + 1] if i + 1 < len(samples) else a
-        res.append(int(round(a + (b - a) * f)))
-    return res
+    if src <= 0 or dst <= 0:
+        raise VpError(f"ungültige Abtastrate {src} → {dst}")
+    from fractions import Fraction
+    ratio = Fraction(dst, src)                       # Ausgabe je Eingabe-Sample
+    up, down = ratio.numerator, ratio.denominator
+    phases = up if up <= 512 else 512                # ungerade Raten: Phase runden
+    fc = 0.5 * cutoff * min(1.0, dst / src)          # Grenzfrequenz in Zyklen/Eingabe-Sample
+    half = max(2, math.ceil(zeros / (2 * fc)))       # Filter-Halbbreite in Eingabe-Samples
+    norm = _bessel_i0(beta)
+    table = []
+    for p in range(phases):
+        frac = p / phases
+        row = []
+        for k in range(-half + 1, half + 1):
+            t = frac - k                              # Abstand Ausgabezeitpunkt – Eingabe-Sample
+            w = 1.0 - (t / half) ** 2
+            if w <= 0:
+                row.append(0.0)
+                continue
+            arg = 2 * fc * t
+            sinc = 1.0 if arg == 0 else math.sin(math.pi * arg) / (math.pi * arg)
+            row.append(2 * fc * sinc * _bessel_i0(beta * math.sqrt(w)) / norm)
+        table.append(row)
+    pad = [0] * half
+    x = pad + list(samples) + pad
+    width = 2 * half
+    from operator import mul
+    out = []
+    n_out = (len(samples) * up) // down
+    for j in range(n_out):
+        num = j * down                                # Ausgabezeit in 1/up Eingabe-Samples
+        i, rem = divmod(num, up)
+        phase = rem if phases == up else (rem * phases) // up
+        start = i + 1                                 # x[i + k] mit k ab -half+1, um half verschoben
+        v = sum(map(mul, x[start:start + width], table[phase]))
+        out.append(-32768 if v < -32768 else 32767 if v > 32767 else int(round(v)))
+    return out
+
+
+#: alter Name (vor 0.2): einfache Mittelwert-/Linear-Umrechnung, jetzt Sinc
+_resample_linear = resample
+
+
+def _riff_chunks(data: bytes):
+    if len(data) < 12 or data[:4] not in (b"RIFF", b"RF64") or data[8:12] != b"WAVE":
+        raise VpError(_("This is not a WAV file."))
+    pos = 12
+    while pos + 8 <= len(data):
+        cid = data[pos:pos + 4]
+        size = struct.unpack_from("<I", data, pos + 4)[0]
+        body = data[pos + 8:pos + 8 + size]
+        yield cid, body
+        pos += 8 + size + (size & 1)
+
+
+def read_wav(path: str) -> tuple[list[int], int, int]:
+    """WAV lesen → ``(16-Bit-Samples verschachtelt, Rate, Kanäle)``.
+
+    Versteht 8/16/24/32-Bit-Ganzzahl und 32/64-Bit-Gleitkomma, auch WAVE_FORMAT_EXTENSIBLE
+    (z. B. Audacity-, DAW- oder Handy-Aufnahmen) – ohne ffmpeg.
+    """
+    with open(path, "rb") as fh:
+        data = fh.read()
+    fmt = frames = None
+    for cid, body in _riff_chunks(data):
+        if cid == b"fmt " and len(body) >= 16:
+            fmt = body
+        elif cid == b"data":
+            frames = body
+    if fmt is None or frames is None:
+        raise VpError(_("The WAV file is damaged (no audio data)."))
+    tag, channels, rate, _bps, align, bits = struct.unpack_from("<HHIIHH", fmt)
+    if tag == 0xFFFE and len(fmt) >= 26:              # EXTENSIBLE: Unterformat-GUID
+        tag = struct.unpack_from("<H", fmt, 24)[0]
+    width = (bits + 7) // 8
+    if channels < 1 or rate <= 0 or width < 1 or align < width * channels:
+        raise VpError(_("The WAV file is damaged (no audio data)."))
+    if align != width * channels:                     # z. B. 20 Bit in 3 Byte
+        width = align // channels
+    frames = frames[:len(frames) // align * align]
+    big = sys.byteorder == "big"
+    if tag == 3 and width in (4, 8):                  # IEEE-Gleitkomma
+        a = array("f" if width == 4 else "d", frames)
+        if big:
+            a.byteswap()
+        out = [int(v * 32767.0) if -1.0 < v < 1.0 else (32767 if v >= 1.0 else -32768) for v in a]
+    elif tag == 1 and width == 1:                     # 8 Bit, vorzeichenlos
+        out = [(b - 128) << 8 for b in frames]
+    elif tag == 1 and width == 2:
+        a = array("h", frames)
+        if big:
+            a.byteswap()
+        out = a.tolist()
+    elif tag == 1 and width in (3, 4):                # obere 16 Bit übernehmen
+        hi = bytearray(len(frames) // width * 2)
+        hi[0::2] = frames[width - 2::width]
+        hi[1::2] = frames[width - 1::width]
+        a = array("h", bytes(hi))
+        if big:
+            a.byteswap()
+        out = a.tolist()
+    else:
+        raise VpError(_("This WAV format is not supported ({bits} bit, format {tag}).", bits=bits, tag=tag))
+    return out, rate, channels
+
+
+def _downmix(samples: list[int], channels: int) -> list[int]:
+    if channels <= 1:
+        return list(samples)
+    return [sum(samples[i:i + channels]) // channels
+            for i in range(0, len(samples) - channels + 1, channels)]
 
 
 def find_ffmpeg() -> Optional[str]:
@@ -457,10 +651,33 @@ def find_ffmpeg() -> Optional[str]:
     return None
 
 
+def _afconvert(path: str, rate: int) -> Optional[list[int]]:
+    """macOS: MP3/M4A/AAC/AIFF/FLAC über Apples eingebautes afconvert (kein ffmpeg nötig)."""
+    exe = "/usr/bin/afconvert"
+    if sys.platform != "darwin" or not os.path.exists(exe):
+        return None
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
+    try:
+        proc = subprocess.run([exe, "-f", "WAVE", "-d", f"LEI16@{rate}", "-c", "1", path, tmp],
+                              capture_output=True, check=False)
+        if proc.returncode != 0:
+            return None
+        samples, src, channels = read_wav(tmp)
+        return resample(_downmix(samples, channels), src, rate)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
 def load_audio(path: str, rate: int = RATE) -> list[int]:
     """Liest eine Audiodatei als 16-Bit-Mono mit `rate` Hz.
 
-    Mit ffmpeg: jedes Format (WAV, MP3, OGG, …). Ohne ffmpeg: nur 16-Bit-WAV.
+    Mit ffmpeg: jedes Format (WAV, MP3, OGG, …). Ohne ffmpeg: WAV in allen gängigen
+    Varianten, auf dem Mac zusätzlich alles, was macOS selbst kann (MP3, M4A, AIFF …).
     """
     path = os.path.abspath(path)
     ffmpeg = find_ffmpeg()
@@ -475,11 +692,17 @@ def load_audio(path: str, rate: int = RATE) -> list[int]:
                           f"{proc.stderr.decode(errors='replace').strip()}")
         pcm = proc.stdout[:len(proc.stdout) // 2 * 2]
         return list(struct.unpack(f"<{len(pcm) // 2}h", pcm))
-    samples, src_rate, channels = _prompts._read_wav(path)
-    if channels > 1:
-        samples = [sum(samples[i:i + channels]) // channels
-                   for i in range(0, len(samples) - channels + 1, channels)]
-    return _resample_linear(samples, src_rate, rate)
+    with open(path, "rb") as fh:
+        head = fh.read(12)
+    if head[:4] in (b"RIFF", b"RF64") and head[8:12] == b"WAVE":
+        samples, src_rate, channels = read_wav(path)
+        return resample(_downmix(samples, channels), src_rate, rate)
+    converted = _afconvert(path, rate)
+    if converted is not None:
+        return converted
+    raise VpError(_("Without ffmpeg only WAV files can be used.") + " " + _(
+        "Install ffmpeg (Windows: winget install ffmpeg, macOS: brew install ffmpeg) "
+        "or save the sound as WAV."))
 
 
 def active_rms(samples: list[int], frame: int = 160) -> float:
@@ -505,6 +728,14 @@ def match_level(samples: list[int], reference: list[int], *,
     peak = max(abs(x) for x in samples) * g
     if peak > 32767 * peak_limit:
         g *= 32767 * peak_limit / peak
+    return [max(-32768, min(32767, int(round(x * g)))) for x in samples]
+
+
+def apply_gain(samples: list[int], gain_db: float) -> list[int]:
+    """Pegel um `gain_db` ändern (ohne Angleichen an das Original), mit Begrenzung."""
+    if not gain_db:
+        return list(samples)
+    g = 10 ** (gain_db / 20)
     return [max(-32768, min(32767, int(round(x * g)))) for x in samples]
 
 
