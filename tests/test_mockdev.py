@@ -762,6 +762,7 @@ class TestBccmd(unittest.TestCase):
         self.assertIn("BCCMD GETREQ", self.dev.log_text())
 
 
+@unittest.skipIf(sys.platform == "win32", "Windows-Uhr zu grob für den Echtzeit-Test des Mock-Geräts")
 class TestRealClock(unittest.TestCase):
     def test_small_download_in_real_time(self):
         dev = MockCsrDevice(reset_behavior="inplace", dnload_poll_timeout_ms=2, erase_poll_timeout_ms=2,

@@ -194,7 +194,7 @@ class TestAppCore(unittest.TestCase):
         self.assertIn(f"PySide6-Essentials=={pyside}", ci)
         self.assertIn("pyinstaller==6.22.3", ci)
         self.assertIn("| 6.22.3 |", notes)
-        self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", (lic / "LGPL-3.0-only.txt").read_text())
+        self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", (lic / "LGPL-3.0-only.txt").read_text(encoding="utf-8"))
 
     def test_beta_version_and_paths(self):
         import sdm_linux
@@ -211,7 +211,7 @@ class TestAppCore(unittest.TestCase):
             home = os.path.expanduser("~")
             self.assertEqual(qtapp.display_path(os.path.join(home, ".cache", "x")),
                              "~" + os.sep + os.path.join(".cache", "x"))
-            self.assertEqual(qtapp.display_path(os.sep + "opt"), os.sep + "opt")
+            self.assertEqual(qtapp.display_path(os.sep + "opt"), os.path.abspath(os.sep + "opt"))
 
     def test_default_cache_dir(self):
         from sdm_linux import firmware_server as fs
