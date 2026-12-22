@@ -767,6 +767,38 @@ class TestInstallAndSpaceUi(QtCase):
         d = qtapp.InstallDialog(self.win, runner=lambda job, rep: install.run(job, rep, opener=lambda n: dev))
         return d
 
+    def test_window_keeps_its_size(self):
+        """Wächst die Mindestgröße durch Inhalte über den Bildschirm, wirft KWin das Fenster aus dem Vollbild."""
+        for lang in ("de", "en"):
+            i18n.set_language(lang)
+            win = qtapp.MainWindow(self.core, self.settings)
+            win.hotplug.stop()
+            wait_tasks(win)
+            win.show()
+            seen = set()
+
+            def note():
+                for i in range(4):
+                    win.goto(i)
+                    spin(5)
+                    seen.add(win.minimumSizeHint().width())
+                    self.assertLessEqual(win.minimumSizeHint().height(), 700)
+            note()                                       # erstes Anzeigen: Stil wird erst jetzt angewendet
+            seen.clear()
+            note()
+            self.core.session.prepare_samples("GM", 0, tone(900, 0.3), source_name="ein-sehr-langer-dateiname-" * 6)
+            win.refresh_all()
+            win.status("x" * 400)
+            note()
+            self.core.session.clear()
+            win.prompts.set_space(["GM"])
+            note()
+            self.assertEqual(self.errors, [])
+            self.assertEqual(len(seen), 1, seen)
+            self.assertLessEqual(max(seen), 1000)
+            win.prompts.reset_all()
+            win.close()
+
     def test_buttons_never_clipped(self):
         i18n.set_language("de")
         win = qtapp.MainWindow(self.core, self.settings)

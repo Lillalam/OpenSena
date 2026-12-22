@@ -845,14 +845,14 @@ class PromptsPage(QWidget):
         bar.addWidget(self.lang)
         self.search = QLineEdit(placeholderText=_("Search text or number"))
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedWidth(190)
-        bar.addWidget(self.search)
+        self.search.setMinimumWidth(110)                 # gibt nach, wenn die Sprachauswahl breiter wird
+        self.search.setMaximumWidth(200)
+        bar.addWidget(self.search, 50)
         bar.addSpacing(12)
         self.space_btn = QPushButton(_("Space for longer sounds …"))
         self.space_btn.setToolTip(_("Languages you do not need can give up their space."))
         bar.addWidget(self.space_btn)
         self.space_lbl = QLabel("", objectName="muted")
-        bar.addWidget(self.space_lbl)
         bar.addStretch(1)
         lay.addLayout(bar)
         bar = QHBoxLayout()
@@ -902,6 +902,7 @@ class PromptsPage(QWidget):
         # Zwei Zeilen und feste Mindestbreiten: sonst schneidet Qt die Beschriftungen ab
         top, foot = QHBoxLayout(), QHBoxLayout()
         top.addWidget(self.changed, 1)
+        top.addWidget(self.space_lbl)
         top.addWidget(self.reset_btn)
         for w in (self.export_btn, self.import_btn, None, self.save_btn, self.install_btn):
             foot.addWidget(w) if w else foot.addStretch(1)
