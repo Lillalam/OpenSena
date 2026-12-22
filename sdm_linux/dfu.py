@@ -24,9 +24,10 @@ from . import hid30k
 #: ein Wiederherstellungsweg (Original-SDM unter Windows) geklärt ist.
 REAL_FLASH_ENABLED = False
 
-#: Nur Sprachansagen (vp.bin) auf ein 30K V2 übertragen. Am echten Gerät mehrfach geprüft
-#: (2026-12-22), in der App aber gesperrt, bis der Projektinhaber es freigibt.
-PROMPTS_FLASH_ENABLED = False
+#: Nur Sprachansagen (vp.bin) auf ein 30K V2 übertragen (nur Linux, siehe install.available).
+#: Am echten Gerät mehrfach geprüft und vom Projektinhaber freigegeben (2026-12-22).
+#: Haupt-Firmware und zweiter Chip bleiben davon unberührt gesperrt (REAL_FLASH_ENABLED).
+PROMPTS_FLASH_ENABLED = True
 
 EXIT_OK = 0
 EXIT_FAIL = 1

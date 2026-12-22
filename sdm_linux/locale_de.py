@@ -207,8 +207,10 @@ DE: dict[str, str] = {
         "kein Gerät geöffnet.",
     "Show dry run …": "Probelauf anzeigen …",
     "Install": "Übertragen",
-    "Disabled until the update has been tested on a real headset.":
-        "Gesperrt, bis das Update an einem echten Headset getestet ist.",
+    "All prompts are replaced: sounds you installed earlier are only kept if they are in this file.":
+        "Alle Ansagen werden ersetzt: Früher aufgespielte Sounds bleiben nur, wenn sie in dieser Datei sind.",
+    "The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”.":
+        "Die Haupt-Firmware kann diese App noch nicht aufspielen. Ansagen schon: auf der Seite „Sprachansagen“.",
     "Dry run": "Probelauf",
     "{n} steps · no device is opened. Installing is still disabled.":
         "{n} Schritte · es wird kein Gerät geöffnet. Das Übertragen ist weiterhin gesperrt.",

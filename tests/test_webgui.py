@@ -78,6 +78,17 @@ class TestPromptSession(unittest.TestCase):
         self.assertEqual(out.img.read("/GM_TARGET/3.prm"), files["/GM_TARGET/3.prm"])
         self.assertEqual(len(out.blob), len(s.blob))
 
+    def test_space_survives_reload(self):
+        """Eine schon angepasste Datei weiter bearbeiten: Der freie Platz am Ende zählt noch."""
+        s, _files = self.session_with_languages()
+        first = s.set_give_up(["CN", "SP"])
+        again = PromptSession(s.build())
+        self.assertAlmostEqual(again.set_give_up(["CN", "SP"]), first, delta=0.01)
+        again.prepare_samples("GM", 1, tone(900, 3.0), source_name="x.wav", trim=False)
+        out = PromptSession(again.build())
+        self.assertEqual((len(out.blob), out.img.xor16()), (len(s.blob), 0))
+        self.assertAlmostEqual(len(out.original_samples("GM", 1)) / vp.RATE, 3.0, delta=0.01)
+
     def test_give_up_limits(self):
         s, _files = self.session_with_languages()
         with self.assertRaises(EditError):

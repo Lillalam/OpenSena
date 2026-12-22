@@ -320,10 +320,13 @@ class VpImage:
             blobs.setdefault(data, []).append(e)
         # freie Bereiche = Datenbereich ohne die festen Dateien
         names_end = min(e.start for e in self._files.values())
+        # Nach einem früheren Umräumen liegt freier Platz am Dateiende, hinter der letzten Ansage:
+        # mitbenutzen, aber 16 Byte Füllbereich (Original: 12 bis 16) und die 8 Byte Schluss stehen lassen
+        end = max(self.data_end, (len(self.buf) - 8 - 16) // ALIGN * ALIGN)
         fixed = sorted((e.start, _align(e.start + e.size))
                        for p, e in self._files.items() if p not in prompts)
         gaps, pos = [], names_end
-        for a, b in [*fixed, (self.data_end, self.data_end)]:
+        for a, b in [*fixed, (end, end)]:
             if a > pos:
                 gaps.append([pos, a])
             pos = max(pos, b)
@@ -343,6 +346,8 @@ class VpImage:
             return res
         for a, b in gaps:
             self.buf[a:b] = bytes(b - a)
+        self.slack -= end - self.data_end
+        self.data_end = end
         for start, data in place:
             self.buf[start:start + _align(len(data))] = data + bytes(_align(len(data)) - len(data))
             for e in blobs[data]:

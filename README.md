@@ -18,11 +18,11 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
 > [!IMPORTANT]
 > SDM Linux is an **unofficial** project, not made by or affiliated with Sena Technologies.
-> **Installing on the headset is disabled** in this version. The app creates the customized firmware
-> *file*; it does not write to your headset. Transferring custom voice prompts has worked on a real
-> 30K V2 in development tests; the main firmware has never been written with this tool.
+> **Installing voice prompts on the headset works on Linux with the Sena 30K V2** – at your own risk, so
+> far tested on one headset. If the transfer is interrupted, prompts may be missing until you repeat it.
+> The main firmware is never written; use Sena's own app for firmware updates.
 
-## Your own voice prompts in three steps
+## Your own voice prompts in four steps
 
 1. **Get the firmware** – the app downloads the latest firmware for your headset directly from
    Sena's update server and checks it (size and MD5 checksum).
@@ -34,8 +34,12 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
    language at once.
 3. **Save** – **Save new firmware …** writes a new `.img` file with all checksums recalculated.
    The original stays untouched.
+4. **Install** (Linux, 30K V2) – connect the headset by USB and click **Install on headset …**. A
+   progress bar shows the transfer; it takes about 3 minutes, the first 40 seconds without visible
+   progress. Then switch the headset off and on again. All prompts are replaced each time, so to add
+   more sounds later, open the file you saved in step 3 and continue from there.
 
-**Longer sounds** *(newer than 0.1.0-beta.1)*: normally a new sound can only be as long as the
+**Longer sounds:** normally a new sound can only be as long as the
 original. With *Space for longer sounds …* you choose languages you do not need, e.g. Chinese and
 Spanish – that frees more than 200 seconds. If one of those languages is selected on the headset, it
 plays English instead. A single sound can be up to 16 seconds long.
@@ -54,7 +58,7 @@ procedure, English and German, light and dark mode.
 
 | Headset | Custom prompts | Latest firmware from Sena | Installing on the headset |
 |---|---|---|---|
-| Sena 30K V2 (firmware 4.5.x) | ✅ tested on a headset | ✅ | 🔒 not yet |
+| Sena 30K V2 (firmware 4.5.x) | ✅ tested on a headset | ✅ | ✅ voice prompts, Linux only |
 | Sena 30K (firmware 3.x) | ✅ | ✅ | 🔒 not yet (untested) |
 
 ## Download
@@ -157,8 +161,8 @@ German). New languages are welcome.
 
 - Keep the original firmware file.
 - Custom firmware is used at your own risk and may void your warranty.
-- Once installing is enabled: never interrupt an update, use a charged headset and connect it
-  directly (no hub, no virtual machine).
+- Never interrupt a transfer, use a charged headset and connect it directly (no hub, no virtual
+  machine).
 
 ## Legal
 

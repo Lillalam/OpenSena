@@ -814,11 +814,23 @@ class TestInstallAndSpaceUi(QtCase):
         self.assertLessEqual(win.width(), 1024)                               # passt auf kleine Bildschirme
         win.close()
 
-    def test_button_locked_in_release(self):
-        self.assertFalse(dfu.PROMPTS_FLASH_ENABLED)
-        self.assertFalse(self.win.prompts.install_btn.isEnabled())
-        with mock.patch.object(qtapp, "InstallDialog", side_effect=AssertionError):
-            self.win.prompts.install()
+    def test_what_is_unlocked(self):
+        self.assertFalse(dfu.REAL_FLASH_ENABLED)                              # Haupt-Firmware nie
+        self.assertFalse(self.win.firmware.flash_btn.isEnabled())
+        self.assertTrue(self.win.prompts.install_btn.isEnabled())             # Ansagen, 30K V2, Linux
+        s = self.core.session
+        with mock.patch.object(appcore, "IS_LINUX", False):
+            self.assertFalse(install.available(s))
+        with mock.patch.object(PromptSession, "model_pid", hid30k.PID_30K_APP):
+            self.assertFalse(install.available(s))
+        self.core.session = PromptSession(vp.build_vp(self.files))            # nackte vp.bin: Modell unbekannt
+        self.assertFalse(install.available(self.core.session))
+        with mock.patch.object(dfu, "PROMPTS_FLASH_ENABLED", False):
+            self.core.session = s
+            self.win.prompts.reload()
+            self.assertFalse(self.win.prompts.install_btn.isEnabled())
+            with mock.patch.object(qtapp, "InstallDialog", side_effect=AssertionError):
+                self.win.prompts.install()
 
     def test_install_success(self):
         dev = FakeHeadset()

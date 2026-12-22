@@ -106,6 +106,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4                     # für RELEASE_NOTES.md
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -124,7 +125,7 @@ jobs:
             # v0.1.0-beta.1 usw.: als Vorabversion (Pre-release) markieren
             pre=""
             case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --generate-notes $pre
+            gh release create "$GITHUB_REF_NAME" dist/* --title "SDM Linux $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md --generate-notes $pre
           fi
 
   release-macos:

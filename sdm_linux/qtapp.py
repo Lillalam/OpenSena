@@ -468,12 +468,12 @@ class FirmwarePage(QWidget):
         self.plan_btn = QPushButton(_("Show dry run …"))
         self.flash_btn = QPushButton("🔒 " + _("Install"))
         self.flash_btn.setEnabled(False)
-        self.flash_btn.setToolTip(_("Disabled until the update has been tested on a real headset."))
+        self.flash_btn.setToolTip(_("The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”."))
         row.addWidget(self.plan_btn)
         row.addWidget(self.flash_btn)
         row.addStretch(1)
         c.addLayout(row)
-        c.addWidget(QLabel(_("Disabled until the update has been tested on a real headset."),
+        c.addWidget(QLabel(_("The main firmware cannot be installed with this app yet. Voice prompts can: on the page “Voice prompts”."),
                            objectName="muted", wordWrap=True))
         lay.addWidget(f)
         lay.addStretch(1)
@@ -699,6 +699,7 @@ class InstallDialog(QDialog):
         self.text = QLabel("• " + "\n• ".join(what + [
             _("Takes about 3 minutes. Do not unplug or switch off the headset during this time."),
             _("Only the voice prompts are replaced. The main firmware stays as it is."),
+            _("All prompts are replaced: sounds you installed earlier are only kept if they are in this file."),
             _("At your own risk: this is not an official Sena tool.")]), wordWrap=True)
         lay.addWidget(self.text)
         self.bar = QProgressBar()

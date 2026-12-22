@@ -14,5 +14,5 @@ Untermodule werden bewusst nicht automatisch importiert, damit z. B.
 ``import sdm_linux.devices`` auch ohne libusb funktioniert.
 """
 
-__version__ = "0.1.0-beta.1"
+__version__ = "0.1.0-beta.2"
 __all__ = ["__version__"]
