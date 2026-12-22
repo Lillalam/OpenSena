@@ -425,6 +425,7 @@ class TestQtWindow(QtCase):
 
     def test_update_bar(self):
         bar, up = self.win.updates, qtapp.updater
+        width = self.win.minimumSizeHint().width()
         self.assertTrue(bar.isHidden())
         with mock.patch.object(up, "check", return_value=None):
             bar.check(quiet=False)
@@ -462,7 +463,7 @@ class TestQtWindow(QtCase):
             self.assertTrue(bar.ready)
             bar.button.click()
             restart.assert_called_once()
-        self.assertLess(self.win.minimumSizeHint().width(), 1000)
+        self.assertEqual(self.win.minimumSizeHint().width(), width)  # Leiste macht das Fenster nicht breiter
 
     def test_empty_state_without_firmware(self):
         self.core.session = None
