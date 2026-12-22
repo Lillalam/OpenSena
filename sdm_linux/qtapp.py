@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-    QPushButton, QScrollArea, QSlider, QStackedWidget, QTableWidget,
+    QPushButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget, QTableWidget,
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -889,9 +889,7 @@ class PromptsPage(QWidget):
         self.table.setColumnWidth(0, 48)
         lay.addWidget(self.table, 1)
 
-        foot = QHBoxLayout()
-        self.changed = QLabel("")
-        foot.addWidget(self.changed, 1)
+        self.changed = QLabel("", wordWrap=True)
         self.export_btn = QPushButton(_("Export as WAV …"))
         self.export_btn.setToolTip(_("Saves all prompts of this language as WAV files, e.g. to edit "
                                      "them in Audacity and import the folder again."))
@@ -901,8 +899,16 @@ class PromptsPage(QWidget):
         self.reset_btn = QPushButton(_("Reset all"))
         self.save_btn = primary(_("Save new firmware …"))
         self.install_btn = QPushButton(_("Install on headset …"))
-        for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn, self.install_btn):
-            foot.addWidget(w)
+        # Zwei Zeilen und feste Mindestbreiten: sonst schneidet Qt die Beschriftungen ab
+        top, foot = QHBoxLayout(), QHBoxLayout()
+        top.addWidget(self.changed, 1)
+        top.addWidget(self.reset_btn)
+        for w in (self.export_btn, self.import_btn, None, self.save_btn, self.install_btn):
+            foot.addWidget(w) if w else foot.addStretch(1)
+        for w in (self.export_btn, self.import_btn, self.reset_btn, self.save_btn, self.install_btn,
+                  self.space_btn):
+            w.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        lay.addLayout(top)
         lay.addLayout(foot)
         self.stack.addWidget(main)
 

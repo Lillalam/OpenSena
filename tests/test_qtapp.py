@@ -767,6 +767,21 @@ class TestInstallAndSpaceUi(QtCase):
         d = qtapp.InstallDialog(self.win, runner=lambda job, rep: install.run(job, rep, opener=lambda n: dev))
         return d
 
+    def test_buttons_never_clipped(self):
+        i18n.set_language("de")
+        win = qtapp.MainWindow(self.core, self.settings)
+        win.hotplug.stop()
+        wait_tasks(win)
+        win.goto(2)
+        win.show()
+        win.resize(win.minimumSizeHint())
+        spin(20)
+        p = win.prompts
+        for b in (p.export_btn, p.import_btn, p.reset_btn, p.save_btn, p.install_btn, p.space_btn):
+            self.assertGreaterEqual(b.width(), b.sizeHint().width(), b.text())
+        self.assertLessEqual(win.width(), 1024)                               # passt auf kleine Bildschirme
+        win.close()
+
     def test_button_locked_in_release(self):
         self.assertFalse(dfu.PROMPTS_FLASH_ENABLED)
         self.assertFalse(self.win.prompts.install_btn.isEnabled())
