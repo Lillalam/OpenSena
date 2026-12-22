@@ -1,4 +1,4 @@
-# SDM Linux
+# SDM Linux – Sena Device Manager für Linux (inoffiziell)
 
 **Eigene Sprachansagen für das Sena 30K – und endlich ein Sena Device Manager für Linux.**
 
@@ -9,6 +9,9 @@
 - ⬇️ **Neueste Firmware direkt von Sena**, vor der Benutzung geprüft.
 
 Kostenlos und Open Source. 🇬🇧 [English](README.md)
+
+Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad-Headset Sena 30K und
+30K V2, für Arch, CachyOS, Ubuntu, Debian, Fedora, Mint und andere.
 
 ![SDM Linux – Sprachansagen](docs/screenshots/prompts-de.png)
 
