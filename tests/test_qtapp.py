@@ -180,6 +180,22 @@ class TestAppCore(unittest.TestCase):
                 mock.patch.object(sys, "platform", "linux"):
             self.assertIsNone(vp.find_ffmpeg())
 
+    def test_license_files(self):
+        lic = pathlib.Path(__file__).resolve().parent.parent / "licenses"
+        for f in ("THIRD-PARTY-NOTICES.md", "LGPL-3.0-only.txt", "GPL-3.0-only.txt", "LGPL-2.1-only.txt",
+                  "Apache-2.0.txt", "PSF-2.0.txt"):
+            self.assertTrue((lic / f).is_file(), f)
+        notes = (lic / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+        ci = (lic.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        build = (lic.parent / "tools" / "build_appimage.py").read_text(encoding="utf-8")
+        import re
+        pyside = re.search(r'PYSIDE = "([\d.]+)"', build).group(1)
+        self.assertIn(f"| {pyside} |", notes)                      # Version in den Hinweisen stimmt
+        self.assertIn(f"PySide6-Essentials=={pyside}", ci)
+        self.assertIn("pyinstaller==6.22.3", ci)
+        self.assertIn("| 6.22.3 |", notes)
+        self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", (lic / "LGPL-3.0-only.txt").read_text())
+
     def test_default_cache_dir(self):
         from sdm_linux import firmware_server as fs
         with mock.patch.object(sys, "platform", "win32"), \

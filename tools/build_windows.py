@@ -62,6 +62,21 @@ def make_ico(svg: str, out: str, sizes=(16, 24, 32, 48, 64, 128, 256)) -> None:
         fh.write(head + entries + blobs)
 
 
+def copy_licenses(dest: str) -> str:
+    """Lizenztexte der mitgelieferten Bestandteile nach ``dest/licenses`` (Qt/PySide6 LGPL, Python …)."""
+    import sysconfig
+    out = os.path.join(dest, "licenses")
+    shutil.copytree(os.path.join(ROOT, "licenses"), out, dirs_exist_ok=True)
+    for cand in (os.path.join(sys.base_prefix, "LICENSE.txt"),
+                 os.path.join(sysconfig.get_paths()["stdlib"], "LICENSE.txt")):
+        if os.path.isfile(cand):
+            shutil.copyfile(cand, os.path.join(out, "Python-LICENSE.txt"))
+            break
+    else:
+        print("    Warnung: LICENSE.txt des Python-Interpreters nicht gefunden (PSF-2.0.txt liegt bei)")
+    return out
+
+
 def sha256(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -95,6 +110,7 @@ def build() -> str:
     for f, dst in (("LICENSE", "LICENSE.txt"), (os.path.join("packaging", "windows", "LIESMICH-WINDOWS.txt"),
                                                "LIESMICH-WINDOWS.txt")):
         shutil.copyfile(os.path.join(ROOT, f), os.path.join(appdir, dst))
+    copy_licenses(appdir)
     log("Selbsttest des Programms")
     result = os.path.join(tempfile.mkdtemp(), "selftest.txt")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", SDM_SELFTEST_OUT=result)

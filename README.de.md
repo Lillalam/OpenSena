@@ -138,4 +138,6 @@ SDM Linux ist ein unabhängiges Projekt und steht in keiner Verbindung zu Sena T
 und **nicht** enthalten: Die App lädt sie für dein eigenes Gerät von Senas Servern. Firmware-
 Dateien bitte nicht weitergeben, auch nicht verändert.
 
-Code: [MIT-Lizenz](LICENSE).
+Code: [MIT-Lizenz](LICENSE). Die fertigen Pakete enthalten außerdem Qt und PySide6 (LGPL-3.0),
+Python (PSF-Lizenz) und weitere Bestandteile unter ihren eigenen Lizenzen – siehe
+[licenses/THIRD-PARTY-NOTICES.md](licenses/THIRD-PARTY-NOTICES.md) (englisch).

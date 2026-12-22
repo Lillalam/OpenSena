@@ -941,6 +941,13 @@ class AboutPage(QWidget):
         c.addWidget(disc)
         if REPO_URL:
             c.addWidget(QLabel(f'<a href="{REPO_URL}">{REPO_URL}</a>', openExternalLinks=True))
+        lic = _("License: MIT. Uses Qt and PySide6 (LGPL-3.0), Python (PSF) and other components "
+                "under their own licenses.")
+        if REPO_URL:
+            lic += f' <a href="{REPO_URL}/blob/main/licenses/THIRD-PARTY-NOTICES.md">' + \
+                _("Third-party licenses") + "</a>"
+        self.license_lbl = QLabel(lic, wordWrap=True, objectName="muted", openExternalLinks=True)
+        c.addWidget(self.license_lbl)
         lay.addWidget(f)
 
         f, c = card(_("Language"))

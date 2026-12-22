@@ -229,4 +229,8 @@ DE: dict[str, str] = {
         "ffmpeg installieren (Windows: winget install ffmpeg, macOS: brew install ffmpeg) oder den Sound als WAV speichern.",
     "This WAV format is not supported ({bits} bit, format {tag}).":
         "Dieses WAV-Format wird nicht unterstützt ({bits} Bit, Format {tag}).",
+    "License: MIT. Uses Qt and PySide6 (LGPL-3.0), Python (PSF) and other components under their own licenses.":
+        "Lizenz: MIT. Verwendet Qt und PySide6 (LGPL-3.0), Python (PSF) und weitere Bestandteile "
+        "unter ihren eigenen Lizenzen.",
+    "Third-party licenses": "Lizenzen der Bestandteile",
 }

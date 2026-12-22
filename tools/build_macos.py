@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_windows import ROOT, log, sha256, version  # noqa: E402
+from build_windows import ROOT, copy_licenses, log, sha256, version  # noqa: E402
 
 BUILD = os.path.join(ROOT, "build", "macos")
 DIST = os.path.join(ROOT, "dist")
@@ -93,6 +93,7 @@ def build() -> str:
     })
     with open(plist_path, "wb") as fh:
         plistlib.dump(info, fh)
+    copy_licenses(os.path.join(app, "Contents", "Resources"))      # reist mit der App mit
     log("Ad-hoc-Signatur (keine Apple-Notarisierung)")
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
@@ -113,6 +114,7 @@ def build() -> str:
     for src, dst in (("LICENSE", "LICENSE.txt"),
                      (os.path.join("packaging", "macos", "LIESMICH-MAC.txt"), "LIESMICH-MAC.txt")):
         shutil.copyfile(os.path.join(ROOT, src), os.path.join(stage, dst))
+    copy_licenses(stage)
     os.makedirs(DIST, exist_ok=True)
     out = os.path.join(DIST, f"SDM_Linux-{ver}-macos-{arch}.dmg")
     if os.path.exists(out):

@@ -244,6 +244,9 @@ def build(keep: bool) -> str:
     for f in ("LICENSE", "README.md"):
         if os.path.exists(os.path.join(ROOT, f)):
             shutil.copyfile(os.path.join(ROOT, f), os.path.join(lic, f))
+    shutil.copytree(os.path.join(ROOT, "licenses"), os.path.join(lic, "licenses"))
+    shutil.copyfile(os.path.join(py, "lib", "python3.12", "LICENSE.txt"),
+                    os.path.join(lic, "licenses", "Python-LICENSE.txt"))
     log("Selbsttest im AppDir")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=os.path.join(BUILD, "home"))
     os.makedirs(env["HOME"], exist_ok=True)
