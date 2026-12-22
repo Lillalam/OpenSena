@@ -693,7 +693,7 @@ class InstallDialog(QDialog):
         self.title = QLabel(_("Install these voice prompts on your 30K V2?"), objectName="h2", wordWrap=True)
         lay.addWidget(self.title)
         what = [_("{n} prompt(s) changed", n=len(s.replacements)) if s.replacements
-                else _("Sena's original voice prompts")]
+                else _("Voice prompts from {file}", file=os.path.basename(s.source_path or "?"))]
         if s.give_up:
             what.append(_("{langs} give up their space", langs=", ".join(s.give_up)))
         self.text = QLabel("• " + "\n• ".join(what + [

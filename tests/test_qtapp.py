@@ -761,6 +761,7 @@ class TestInstallAndSpaceUi(QtCase):
         dev = FakeHeadset()
         d = self.dialog(dev)
         self.assertEqual(dev.ops, [])                                         # erst nach dem Klick
+        self.assertIn("30K-v4.5.2-test.img", d.text.text())                   # sagt, was aufgespielt wird
         d.start()
         self.win.installing = d
         d.reject()

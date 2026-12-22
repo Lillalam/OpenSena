@@ -87,8 +87,8 @@ DE: dict[str, str] = {
         "Kein zusätzlicher Platz",
     "{s} seconds free":
         "{s} Sekunden frei",
-    "Sena's original voice prompts":
-        "Senas originale Ansagen",
+    "Voice prompts from {file}":
+        "Ansagen aus {file}",
     "{langs} give up their space":
         "Platz geben ab: {langs}",
     "Not available for this firmware or in this version.":
