@@ -23,6 +23,7 @@ from .promptedit import EditError, PromptSession
 CACHE = fs.DEFAULT_CACHE
 IS_WINDOWS = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
+IS_LINUX = sys.platform.startswith("linux")
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = {"30KV2": ("Sena 30K V2", hid30k.PID_30K_V2_APP),
           "30K": ("Sena 30K", hid30k.PID_30K_APP)}
@@ -266,6 +267,24 @@ def pkexec_udev_command() -> tuple[list[str], str]:
     return ["pkexec", "/bin/sh", "-c", script, "sh", dst], tmpdir
 
 
+def read_installed_version(dev: dict) -> Optional[tuple]:
+    """Firmware-Version vom Headset lesen: genau ein Report ``01 01``, wie Senas Programm beim Verbinden.
+
+    Nur Linux (hidraw) und nur der Hauptchip; ohne Zugriff oder Antwort: None.
+    """
+    if not IS_LINUX or not dev.get("access") or not dev.get("hidraw") \
+            or dev.get("pid") not in (hid30k.PID_30K_APP, hid30k.PID_30K_V2_APP):
+        return None
+    from . import hidraw
+    try:
+        with hidraw.HidrawDevice(dev["hidraw"][0]) as h:
+            if h.get_raw_info()[1:] != (hid30k.VID_SENA, dev["pid"]):      # Knoten inzwischen neu vergeben
+                return None
+            return hid30k.Hid30k(h, read_timeout=2.0).version()
+    except (OSError, ValueError, hid30k.Hid30kError):
+        return None
+
+
 def merge_companions(found: list[dict]) -> list[dict]:
     """Zweiten Chip (0x3120/0x3220) dem Headset zuordnen statt ihn als eigenes Gerät zu zeigen.
 
@@ -442,11 +461,15 @@ def install_desktop_entry(python: Optional[str] = None, *, appimage: Optional[st
     home = os.path.join(os.path.expanduser("~"), ".local", "share")
     icons = os.path.join(home, "icons", "hicolor", "scalable", "apps")
     os.makedirs(icons, exist_ok=True)
-    shutil.copyfile(os.path.join(DATA, "sdm-linux.svg"), os.path.join(icons, "sdm-linux.svg"))
+    icon = os.path.join(icons, "sdm-linux.svg")
+    shutil.copyfile(os.path.join(DATA, "sdm-linux.svg"), icon)
     d = os.path.join(home, "applications")
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, "sdm-linux.desktop")
     text = DESKTOP_ENTRY.format(project=PROJECT, python=python or sys.executable)
+    # Voller Pfad statt Themenname: Plasma merkt sich beim Start, welche Symbolordner es gibt, und
+    # zeigt ein danach installiertes Themensymbol erst nach dem nächsten Anmelden.
+    text = text.replace("Icon=sdm-linux\n", "Icon=" + icon.replace("\\", "\\\\") + "\n")
     if appimage:
         quoted = desktop_quote(appimage)
         text = "\n".join(f"Exec={quoted} gui" if line.startswith("Exec=") else line

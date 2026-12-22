@@ -214,6 +214,33 @@ class TestAppCore(unittest.TestCase):
                              "~" + os.sep + os.path.join(".cache", "x"))
             self.assertEqual(qtapp.display_path(os.sep + "opt"), os.path.abspath(os.sep + "opt"))
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+    def test_read_installed_version(self):
+        from sdm_linux import hidraw
+        sent = []
+
+        class Fake:
+            ids, reply = (3, 0x092B, 0x3211), bytes.fromhex("02010004050201") + bytes(60)
+
+            def __init__(self, path): self.path = path
+            def __enter__(self): return self
+            def __exit__(self, *exc): pass
+            def get_raw_info(self): return self.ids
+            def write(self, data): sent.append(bytes(data)); return len(data)
+            def read(self, size=67, timeout=None): return self.reply
+        dev = {"pid": 0x3211, "hidraw": ["/dev/hidrawX"], "access": True}
+        with mock.patch.object(hidraw, "HidrawDevice", Fake):
+            self.assertEqual(appcore.read_installed_version(dev), (4, 5, 2, 1, 0))   # Antwort des echten 30K V2
+            self.assertEqual(sent, [b"\x01\x01" + bytes(1021)])                      # nur „Version lesen“
+            for other in ({**dev, "access": False}, {**dev, "pid": 0x3220}, {**dev, "hidraw": []}):
+                self.assertIsNone(appcore.read_installed_version(other))
+            Fake.reply = None                                                        # keine Antwort
+            self.assertIsNone(appcore.read_installed_version(dev))
+            n = len(sent)
+            Fake.ids = (3, 0x046D, 0xC52B)                                           # fremdes Gerät: nichts senden
+            self.assertIsNone(appcore.read_installed_version(dev))
+            self.assertEqual(len(sent), n)
+
     def test_second_chip_belongs_to_headset(self):
         def dev(pid, access=True):
             return {"name": "x", "usb_id": f"092b:{pid:04x}", "pid": pid, "model": "30KV2",
@@ -263,7 +290,8 @@ class TestAppCore(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": self.tmp}):
             path = appcore.install_desktop_entry(python="/usr/bin/python3")
         text = pathlib.Path(path).read_text()
-        self.assertIn("Icon=sdm-linux", text)
+        icon = os.path.join(self.tmp, ".local/share/icons/hicolor/scalable/apps/sdm-linux.svg")
+        self.assertIn(f"\nIcon={icon}\n", text)              # voller Pfad: sofort sichtbar in Plasma
         self.assertIn("/usr/bin/python3 -m sdm_linux gui", text)
         self.assertTrue(os.path.isfile(os.path.join(
             self.tmp, ".local/share/icons/hicolor/scalable/apps/sdm-linux.svg")))
@@ -301,6 +329,9 @@ class QtCase(unittest.TestCase):
 
     def setUp(self):
         i18n.set_language(self.lang)
+        p = mock.patch.object(appcore, "read_installed_version", return_value=None)
+        self.read_version = p.start()                         # Tests sprechen nie mit einem echten Headset
+        self.addCleanup(p.stop)
         self.tmp = tempfile.mkdtemp(prefix="sdm-qt-")
         self.blob, self.files = make_firmware()
         self.img = os.path.join(self.tmp, "30K-v4.5.2-test.img")
@@ -530,9 +561,11 @@ class TestQtWindow(QtCase):
                "update_mode": False, "hidraw": ["/dev/hidraw9"], "access": True, "firmware_bcd": "4.5"}
         self.core.devices = lambda: {"devices": [dev], "error": None,
                                      "udev": {"installed": ["/etc/udev/rules.d/x"], "command": ""}}
+        self.read_version.return_value = (4, 5, 2, 1, 0)
         self.win.refresh_devices()
         wait_tasks(self.win)
         self.assertIn("092b:3211", st.step_dev.detail.text())
+        self.assertIn("4.5.2", st.step_dev.detail.text())
         self.assertTrue(st.step_acc.button.isHidden())
         self.assertEqual(st.step_dev.dot.text(), "✓")
 

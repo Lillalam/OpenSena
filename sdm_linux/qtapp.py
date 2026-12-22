@@ -338,6 +338,9 @@ class StartPage(QWidget):
         elif devs:
             d = devs[0]
             extra = " · " + _("in update mode") if d["update_mode"] else ""
+            if d.get("installed"):
+                extra += " · " + _("installed firmware: {version}",
+                                     version=".".join(map(str, d["installed"][:3])))
             self.step_dev.update_state("ok", f"{d['name']} (USB {d['usb_id']}){extra}")
         else:
             self.step_dev.update_state(
@@ -1184,7 +1187,12 @@ class MainWindow(QMainWindow):
                 if m != self.core.model:
                     self.set_model(m)
             self.start.refresh()
-        run_task(self, lambda report: self.core.devices(), done,
+        def work(_report):
+            info = self.core.devices()
+            for d in info.get("devices", []):
+                d["installed"] = appcore.read_installed_version(d)
+            return info
+        run_task(self, work, done,
                  lambda m: self.start.refresh())
 
     def _hotplug(self):

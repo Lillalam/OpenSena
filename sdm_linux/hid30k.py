@@ -291,6 +291,7 @@ def build_output(op: int, params: bytes = b"") -> bytes:
 class Hid30k:
     dev: Transport
     sleep: Callable[[float], None] = time.sleep
+    read_timeout: Optional[float] = None                 # None = READ_TIMEOUT
 
     def command(self, op: int, params: bytes = b"") -> bytes:
         """Report senden, dann Status lesen (busy -> weiterlesen). Gibt in[3:] zurück."""
@@ -299,7 +300,7 @@ class Hid30k:
 
     def read_status(self, op: int) -> bytes:
         for _ in range(BUSY_POLLS):
-            resp = self.dev.read(IN_LEN, READ_TIMEOUT)
+            resp = self.dev.read(IN_LEN, self.read_timeout or READ_TIMEOUT)
             if resp is None:
                 raise Hid30kError(f"Kommando 0x{op:02x}: keine Antwort")
             if len(resp) <= IN_STATUS:

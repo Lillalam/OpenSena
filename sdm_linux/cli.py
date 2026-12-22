@@ -320,10 +320,18 @@ def cmd_info(args: argparse.Namespace) -> int:
     target = select_device(args.device, allow_any_vendor=bool(args.device))
     args.target = target
     data = _info_dict(target)
+    from . import appcore
+    nodes = list(target.hidraw)
+    ver = appcore.read_installed_version({
+        "pid": target.pid, "hidraw": nodes,
+        "access": bool(nodes) and all(os.access(n, os.R_OK | os.W_OK) for n in nodes)})
+    data["installed_firmware"] = list(ver) if ver else None
     if args.json:
         print_json(data)
     else:
         print(devices.format_device(target))
+        if ver:
+            print(f"    Firmware:    {'.'.join(map(str, ver[:3]))} (vom Headset gemeldet: {'.'.join(map(str, ver))})")
         det = data.get("details", {})
         if "strings_ep0" in det:
             s = det["strings_ep0"]
