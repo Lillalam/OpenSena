@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sdm-linux"
-version = "0.1.0b2"
+version = "0.1.0b3"
 description = "Unofficial companion app for Sena 30K headsets: custom voice prompts, latest firmware from Sena (Linux, Windows, macOS)"
 readme = "README.md"
 requires-python = ">=3.11"

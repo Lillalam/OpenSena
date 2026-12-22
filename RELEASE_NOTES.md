@@ -1,19 +1,15 @@
-**New: install your own voice prompts directly from the app** (Linux, Sena 30K V2) – with a progress bar.
+**Fixed: sounds stayed cut off** when you added them first and made room for longer sounds afterwards. They now get their full length back as soon as there is enough space.
 
-- Every prompt now shows what it says (English and German), and you can search by text.
-- *Space for longer sounds …*: languages you do not need give up their space. Chinese + Spanish free more than 200 seconds; one sound can be up to 16 seconds long.
-- Fixed: the window jumped out of full screen or became wider than the screen; buttons were cut off.
-- The app shows the installed firmware version and has its own name in the volume control.
+- New: before installing, the app warns you if your own sounds from the last installation would be lost, and names them. For this it keeps a copy of the voice prompts you installed last.
+- If a sound is too long, the message now tells you how to make room for it.
 
-At your own risk: installing has been tested on one 30K V2 (firmware 4.5.2) so far. The main firmware is never written. The Windows and macOS versions create the firmware file but cannot install it, and have not been tested on real computers yet.
+Installing voice prompts works on Linux with the Sena 30K V2, at your own risk: it has been tested on one headset (firmware 4.5.2) so far. The main firmware is never written. The Windows and macOS versions create the firmware file but cannot install it, and have not been tested on real computers yet.
 
 ---
 
-**Neu: eigene Ansagen direkt aus der App aufspielen** (Linux, Sena 30K V2) – mit Fortschrittsbalken.
+**Behoben: Sounds blieben abgeschnitten**, wenn du sie zuerst eingesetzt und erst danach Platz für längere Sounds gemacht hast. Sie bekommen jetzt ihre volle Länge zurück, sobald genug Platz da ist.
 
-- Bei jeder Ansage steht jetzt, was sie sagt (Deutsch und Englisch), und du kannst nach Text suchen.
-- *Platz für längere Sounds …*: Sprachen, die du nicht brauchst, geben ihren Platz ab. Chinesisch + Spanisch machen über 200 Sekunden frei; ein Sound kann bis zu 16 Sekunden lang sein.
-- Behoben: Das Fenster sprang aus dem Vollbild oder wurde breiter als der Bildschirm; Knöpfe waren abgeschnitten.
-- Die App zeigt die installierte Firmware-Version und hat einen eigenen Namen in der Lautstärkeregelung.
+- Neu: Vor dem Aufspielen warnt dich die App, wenn eigene Sounds vom letzten Aufspielen verloren gingen, und nennt sie. Dafür behält sie eine Kopie der zuletzt aufgespielten Ansagen.
+- Ist ein Sound zu lang, steht in der Meldung jetzt auch, wie du Platz dafür schaffst.
 
-Auf eigene Gefahr: Das Aufspielen ist bisher an einem 30K V2 (Firmware 4.5.2) getestet. Die Haupt-Firmware wird nie geschrieben. Die Windows- und Mac-Version erzeugen die Firmware-Datei, können sie aber nicht aufspielen, und sind noch nicht auf echten Rechnern getestet.
+Ansagen aufspielen geht unter Linux mit dem Sena 30K V2, auf eigene Gefahr: Bisher ist es an einem Headset (Firmware 4.5.2) getestet. Die Haupt-Firmware wird nie geschrieben. Die Windows- und Mac-Version erzeugen die Firmware-Datei, können sie aber nicht aufspielen, und sind noch nicht auf echten Rechnern getestet.
