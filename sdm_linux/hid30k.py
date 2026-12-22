@@ -71,7 +71,7 @@ T_AFTER_APP_RESET = 65.0      # [B]
 OPEN_TRIES = 100              # [B] je 1 s
 SECTION_TRIES = 6             # [B] CRC-Pfad: Sektion höchstens 6× neu
 BLOCK_RETRIES = 20            # [A] EXE wiederholt unbegrenzt; hier begrenzt
-READ_TIMEOUT = 30.0           # EXE liest blockierend; hier großzügige Grenze
+READ_TIMEOUT = 180.0          # EXE liest blockierend; am 30K V2 dauerte `01 05 01` (Löschen) 40 s
 BUSY_POLLS = 10_000
 
 CRC_PATH_MIN_VERSION = (1, 0, 2, 1)   # [B] @0x722f36: ab hier mit 0x5A/0x5B
@@ -746,6 +746,61 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
     h_new.close()
     note("Headset hat sich nach dem Neustart zurückgemeldet", 1.0)
     return {"dry_run": False, "steps": steps, **summary}
+
+
+def check_prompts_section(plan: UpdatePlan) -> Section:
+    """Die Ansagen-Sektion eines 30K-V2-Images (Typ 1, Ziel-ID 1, CSR-Dateisystem) oder Fehler."""
+    if plan.model_pid != PID_30K_V2_APP:
+        raise Hid30kError("Nur Ansagen übertragen ist nur für den 30K V2 umgesetzt")
+    found = [s for s in plan.app_sections if s.type == 1]
+    if len(found) != 1 or found[0].ident != 1 or found[0].name != "vp.bin" \
+            or not found[0].data.startswith(b"File") or len(found[0].data) != found[0].length:
+        raise ContainerError("Ansagen-Modul (vp.bin, Typ 1, ID 1) nicht eindeutig gefunden")
+    return found[0]
+
+
+def run_prompts_v2(plan: UpdatePlan, opener: Callable[[int], Transport], *,
+                   dry_run: bool = True,
+                   progress: Optional[Callable[[str, float], None]] = None) -> dict:
+    """Nur die Sprachansagen (vp.bin) eines 30K V2 übertragen.
+
+    Teilstück von FUN_00716f70 (Schritte 13–16 für Sektion 1): `01 05 01`, `01 06 …`, `01 07`.
+    Haupt-Firmware und zweiter Chip (0x3220) werden nicht angesprochen. Wie in der EXE ohne
+    Typ-0-Sektion folgt kein `01 08`. Kein Wiederholen; jeder Fehler bricht ab.
+    Die EXE überträgt sonst immer alle drei Module. Am echten 30K V2 (4.5.2) am 2026-12-22 mit den
+    Original-Ansagen durchgelaufen: 40 s bis zur Antwort auf `05`, 28 ms je Block, zusammen 183 s.
+    """
+    sec = check_prompts_section(plan)
+    blocks = -(-sec.length // APP_BLOCK)
+    res = {"dry_run": dry_run, "section": sec.name, "blocks": blocks, "bytes": sec.length, "sent": 0}
+
+    def note(msg: str, frac: float = 0.0):
+        if progress:
+            progress(msg, frac)
+
+    if dry_run:
+        note(f"Würde senden: 01 05 01, {blocks} Blöcke 01 06 ({sec.length} B), 01 07 – nur an 0x3211")
+        return res
+    dev = opener(plan.model_pid)
+    try:
+        hid = Hid30k(dev)
+        res["version"] = hid.version()                        # antwortet das Gerät überhaupt?
+        note("Version " + ".".join(map(str, res["version"])))
+        hid.command(OP_BEGIN, bytes((sec.ident & 0xFF,)))
+        note("Beginn bestätigt")
+        for i, chunk in enumerate(_chunks(sec.data, APP_BLOCK)):
+            try:
+                hid.send_data(chunk)
+            except (Hid30kError, OSError) as exc:
+                raise Hid30kError(f"{sec.name}: Abbruch bei Block {i + 1} von {blocks}: {exc}") from exc
+            res["sent"] += len(chunk)
+            if (i + 1) % 100 == 0 or i + 1 == blocks:
+                note(f"Block {i + 1}/{blocks}", (i + 1) / blocks)
+        hid.command(OP_END_SECTION)
+        note("Ende bestätigt", 1.0)
+    finally:
+        dev.close()
+    return res
 
 
 def open_30k(pid: int, *, vid: int = VID_SENA):

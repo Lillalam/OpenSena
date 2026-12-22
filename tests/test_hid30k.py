@@ -254,6 +254,62 @@ class TestUpdateFlow(unittest.TestCase):
         self.assertNotIn(0x08, devs[h.PID_30K_APP][0].opcodes())
 
 
+class TestPromptsOnlyV2(unittest.TestCase):
+    """Nur Ansagen: Haupt-Firmware und zweiter Chip dürfen nie angesprochen werden."""
+
+    def plan(self, model=h.PID_30K_V2_APP, head=b"File", **kw):
+        secs = make_sections(**kw)
+        secs[1].data = head + secs[1].data[len(head):]
+        return h.plan_from_container(h.parse_container(h.build_container("v4.5.2-test", model, secs)),
+                                     model_pid=model)
+
+    def run_it(self, plan, **kw):
+        devs = []
+
+        def opener(pid):
+            self.assertEqual(pid, h.PID_30K_V2_APP)
+            devs.append(FakeHid(pid, version=(4, 5, 2, 1, 0), **kw))
+            return devs[-1]
+        try:
+            return h.run_prompts_v2(plan, opener, dry_run=False), devs[0]
+        except h.Hid30kError as exc:
+            return exc, devs[0]
+
+    def test_dry_run_is_default_and_opens_nothing(self):
+        res = h.run_prompts_v2(self.plan(), lambda pid: self.fail("darf nichts öffnen"))
+        self.assertTrue(res["dry_run"])
+
+    def test_exact_sequence(self):
+        for size in (h.APP_BLOCK, h.APP_BLOCK * 3, 1500, h.APP_BLOCK + 1):
+            plan = self.plan(app1=size)
+            res, dev = self.run_it(plan)
+            n = -(-size // h.APP_BLOCK)
+            self.assertEqual(dev.opcodes(), [0x01, 0x05] + [0x06] * n + [0x07])
+            self.assertEqual(dev.ops[1][1], b"\x01" + bytes(h.OUT_LEN - 3))        # Ziel 1 = Ansagen
+            self.assertEqual(data_of(dev), plan.container.section("vp.bin").data)
+            self.assertEqual(res["sent"], size)
+            self.assertTrue(dev.closed)
+
+    def test_errors_stop_immediately(self):
+        for op, want in ((0x01, [0x01]), (0x05, [0x01, 0x05]), (0x06, [0x01, 0x05, 0x06]),
+                         (0x07, [0x01, 0x05, 0x06, 0x06, 0x07])):
+            exc, dev = self.run_it(self.plan(), fail={op: 1})
+            self.assertIsInstance(exc, h.Hid30kError)
+            self.assertEqual(dev.opcodes(), want)
+            self.assertTrue(dev.closed)
+
+    def test_wrong_images_refused(self):
+        never = lambda pid: self.fail("darf nichts öffnen")
+        with self.assertRaises(h.Hid30kError):
+            h.run_prompts_v2(self.plan(model=h.PID_30K_APP), never, dry_run=False)
+        with self.assertRaises(h.ContainerError):
+            h.run_prompts_v2(self.plan(head=b"XXXX"), never, dry_run=False)
+        plan = self.plan()
+        plan.app_sections[1].ident = 0                          # würde auf die Haupt-Firmware zielen
+        with self.assertRaises(h.ContainerError):
+            h.run_prompts_v2(plan, never, dry_run=False)
+
+
 class TestOpenRetry(unittest.TestCase):
     def test_absent_is_retried_then_found(self):
         calls, slept = [], []

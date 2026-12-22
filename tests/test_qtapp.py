@@ -226,6 +226,7 @@ class TestAppCore(unittest.TestCase):
             def __enter__(self): return self
             def __exit__(self, *exc): pass
             def get_raw_info(self): return self.ids
+            def lock(self): pass
             def write(self, data): sent.append(bytes(data)); return len(data)
             def read(self, size=67, timeout=None): return self.reply
         dev = {"pid": 0x3211, "hidraw": ["/dev/hidrawX"], "access": True}

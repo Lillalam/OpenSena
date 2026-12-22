@@ -280,6 +280,7 @@ def read_installed_version(dev: dict) -> Optional[tuple]:
         with hidraw.HidrawDevice(dev["hidraw"][0]) as h:
             if h.get_raw_info()[1:] != (hid30k.VID_SENA, dev["pid"]):      # Knoten inzwischen neu vergeben
                 return None
+            h.lock()                                                       # belegt -> OSError -> None
             return hid30k.Hid30k(h, read_timeout=2.0).version()
     except (OSError, ValueError, hid30k.Hid30kError):
         return None

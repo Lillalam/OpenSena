@@ -242,6 +242,13 @@ class HidrawDevice:
         if fd is not None:
             os.close(fd)
 
+    def lock(self) -> None:
+        """Gerät für andere Teile dieses Programms sperren; OSError, wenn es gerade benutzt wird.
+
+        So funkt z. B. die Versionsabfrage der Oberfläche nicht in eine laufende Übertragung.
+        """
+        fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     def __enter__(self) -> "HidrawDevice":
         return self
 
