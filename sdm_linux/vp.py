@@ -51,6 +51,9 @@ FLAG_DIR = 0x80
 FLAG_CODE = 0x40
 RATE = 8000
 ALIGN = 4
+#: Längste erlaubte Ansage: CSR-Vorlagen kürzen die Größe auf 16 Bit (research/prompts-fs.md 3.1).
+#: Im Original ist keine Ansage länger als 2,7 s; darüber ist nichts am Gerät geprüft.
+MAX_PROMPT = 0xFFFC
 
 #: Ordnerkürzel -> Sprache (Ordner heißen <KÜRZEL>_TARGET)
 LANGUAGES = {
@@ -281,6 +284,67 @@ class VpImage:
             results[p] = self.replace(p, data, allow_grow=allow_grow)
         self._fix_xor()
         return results
+
+    def rearrange(self, new: dict[str, bytes], *, give_up: tuple[str, ...] = (),
+                  base: str = "EN") -> dict:
+        """Ansagen neu anordnen, damit einzelne länger werden können. Die Dateigröße bleibt gleich.
+
+        `give_up`: Sprachen, die ihren Platz abgeben. Ihre Einträge bleiben bestehen und zeigen auf
+        die Ansage gleicher Nummer der Sprache `base` (geteilte Daten gibt es auch im Original).
+        Alles außer Ansagen (Spracherkennung `/NowSpeakASR`) behält Ort und Inhalt.
+        Gibt Belegung und freien Rest in Byte zurück; passt es nicht, bleibt das Bild unverändert.
+        """
+        langs = set(self.languages())
+        if base in give_up or base not in langs or not set(give_up) <= langs:
+            raise VpError("Sprachen zum Freigeben passen nicht zu dieser Firmware")
+        prompts = {p: e for p, e in self._files.items()
+                   if p.split("/")[1].endswith("_TARGET") and p.endswith(".prm")
+                   and not e.flags & FLAG_CODE}
+        for p, d in new.items():
+            if p not in prompts:
+                raise VpError(f"{p} ist keine Ansage")
+            if p.split("/")[1][:-len("_TARGET")] in give_up:
+                raise VpError(f"{p}: diese Sprache gibt ihren Platz ab")
+            if not 0 < len(d) <= MAX_PROMPT:
+                raise VpError(f"{p}: {len(d) * 2 / RATE:.1f} s – erlaubt sind höchstens "
+                              f"{MAX_PROMPT * 2 / RATE:.1f} s")
+        blobs: dict[bytes, list[VpEntry]] = {}
+        for p, e in prompts.items():
+            lang, name = p[1:].split("/", 1)
+            src = f"/{base}_TARGET/{name}" if lang[:-len("_TARGET")] in give_up else p
+            if src not in prompts:
+                raise VpError(f"{base} hat keine Ansage {name}")
+            data = new.get(src, None)
+            data = self.read(src) if data is None else data + b"\0" * (len(data) % 2)
+            blobs.setdefault(data, []).append(e)
+        # freie Bereiche = Datenbereich ohne die festen Dateien
+        names_end = min(e.start for e in self._files.values())
+        fixed = sorted((e.start, _align(e.start + e.size))
+                       for p, e in self._files.items() if p not in prompts)
+        gaps, pos = [], names_end
+        for a, b in [*fixed, (self.data_end, self.data_end)]:
+            if a > pos:
+                gaps.append([pos, a])
+            pos = max(pos, b)
+        total = sum(b - a for a, b in gaps)
+        place = []
+        for data in sorted(blobs, key=lambda d: (-len(d), blobs[d][0].index)):
+            need = _align(len(data))
+            gap = next((g for g in gaps if g[1] - g[0] >= need), None)
+            if gap is None:
+                over = sum(_align(len(d)) for d in blobs) - total
+                raise VpError(f"Die Ansagen passen nicht: {max(over, need) * 2 / RATE:.1f} s zu viel. "
+                              "Kürzen oder weitere Sprachen freigeben")
+            place.append((gap[0], data))
+            gap[0] += need
+        for a, b in gaps:
+            self.buf[a:b] = bytes(b - a)
+        for start, data in place:
+            self.buf[start:start + _align(len(data))] = data + bytes(_align(len(data)) - len(data))
+            for e in blobs[data]:
+                self._set_entry(e, start // 2, len(data))
+        self._fix_xor()
+        return {"total": total, "free": sum(b - a for a, b in gaps)}
 
     def _append(self, e: VpEntry, data: bytes) -> None:
         start = self.data_end                         # schon 4-Byte-ausgerichtet

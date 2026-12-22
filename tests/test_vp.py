@@ -65,6 +65,55 @@ class TestFormat(unittest.TestCase):
                 vp.VpImage(mutate(blob))
 
 
+class TestRearrange(unittest.TestCase):
+    """Andere Sprachen geben Platz ab, damit eigene Ansagen länger werden können."""
+
+    def image(self):
+        files = {}
+        for i, lang in enumerate(("EN", "GM", "CN", "SP")):
+            for n in range(6):
+                files[f"/{lang}_TARGET/{n}.prm"] = vp.encode_prompt(tone(300 + 50 * i + 20 * n, 0.3 + 0.05 * n), paths=1)
+        files["/NowSpeakASR/x.kap"] = b"\x12\x34" * 500
+        return vp.build_vp(files), files
+
+    def test_long_prompt_fits_and_rest_is_unchanged(self):
+        blob, files = self.image()
+        img = vp.VpImage(blob)
+        asr = img.entry("/NowSpeakASR/x.kap").start
+        new = vp.encode_prompt(tone(700, 3.5), paths=1)
+        with self.assertRaises(vp.VpError):
+            img.rearrange({"/GM_TARGET/5.prm": new})               # ohne Opfer kein Platz
+        self.assertEqual(img.to_bytes(), blob)                     # und nichts verändert
+        res = img.rearrange({"/GM_TARGET/5.prm": new}, give_up=("CN", "SP"))
+        out = vp.VpImage(img.to_bytes())
+        self.assertEqual(len(out.buf), len(blob))                  # gleich groß
+        self.assertEqual(out.read("/GM_TARGET/5.prm"), new)
+        for path, data in files.items():
+            lang, name = path[1:].split("/", 1)
+            if path == "/GM_TARGET/5.prm":
+                continue
+            want = files[f"/EN_TARGET/{name}"] if lang in ("CN_TARGET", "SP_TARGET") else data
+            self.assertEqual(out.read(path), want, path)
+        self.assertEqual(out.entry("/NowSpeakASR/x.kap").start, asr)
+        self.assertEqual(out.prompt_ids("CN"), out.prompt_ids("EN"))
+        self.assertGreater(res["free"], 0)
+        spans = sorted({(e.start, e.start + e.size) for e in out.files().values()})
+        self.assertTrue(all(a[1] <= b[0] for a, b in zip(spans, spans[1:])))   # nichts überlappt
+
+    def test_refusals(self):
+        blob, _ = self.image()
+        img = vp.VpImage(blob)
+        ok = vp.encode_prompt(tone(700, 0.5), paths=1)
+        for new, kw in (({"/CN_TARGET/1.prm": ok}, {"give_up": ("CN",)}),
+                        ({"/GM_TARGET/99.prm": ok}, {"give_up": ("CN",)}),
+                        ({"/NowSpeakASR/x.kap": ok}, {"give_up": ("CN",)}),
+                        ({"/GM_TARGET/1.prm": bytes(vp.MAX_PROMPT + 2)}, {"give_up": ("CN", "SP")}),
+                        ({}, {"give_up": ("EN",)}), ({}, {"give_up": ("XX",)})):
+            with self.assertRaises(vp.VpError):
+                img.rearrange(new, **kw)
+            self.assertEqual(img.to_bytes(), blob)
+
+
 class TestReplace(unittest.TestCase):
     def test_in_place_keeps_everything_else(self):
         blob, files = make_image()
