@@ -18,8 +18,8 @@ import time
 from typing import Callable, Optional
 
 from PySide6.QtCore import (QLibraryInfo, QLocale, QObject, QProcess, QSettings, QSize, Qt, QThread,
-                            QTimer, QTranslator, Signal, qVersion)
-from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
+                            QTimer, QTranslator, QUrl, Signal, qVersion)
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import __version__, appcore, dfu, hid30k, i18n, install, migrate, prompt_texts, vp
+from . import __version__, appcore, dfu, hid30k, i18n, install, migrate, prompt_texts, updater, vp
 
 IS_BETA = "beta" in __version__ or "rc" in __version__
 
@@ -48,6 +48,7 @@ APP_NAME = "OpenSena"
 APP_ID = "opensena"                       # .desktop-Name / Wayland-App-ID
 REPO_URL = "https://github.com/Lillalam/OpenSena"
 ICON_PATH = os.path.join(appcore.DATA, "opensena.svg")
+ICON_DARK_PATH = os.path.join(appcore.DATA, "opensena-dark.svg")
 ACCENT = "#0f766e"
 IS_LINUX = sys.platform.startswith("linux")
 
@@ -210,6 +211,15 @@ def card(title: Optional[str] = None, subtitle: Optional[str] = None) -> tuple[Q
     return f, lay
 
 
+def is_dark() -> bool:
+    return QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+
+
+def app_icon() -> QIcon:
+    """App-Symbol passend zum hellen oder dunklen Design."""
+    return QIcon(ICON_DARK_PATH if is_dark() else ICON_PATH)
+
+
 def primary(text: str) -> QPushButton:
     b = QPushButton(text, objectName="primary")
     b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -309,7 +319,7 @@ class StartPage(QWidget):
 
         head = QHBoxLayout()
         icon = QLabel()
-        icon.setPixmap(QIcon(ICON_PATH).pixmap(56, 56))
+        icon.setPixmap(app_icon().pixmap(56, 56))
         head.addWidget(icon)
         tl = QVBoxLayout()
         tl.addWidget(QLabel(APP_NAME, objectName="h1"))
@@ -336,10 +346,16 @@ class StartPage(QWidget):
             c.addWidget(s)
         lay.addWidget(f)
 
-        note = QLabel("🔒 " + _("Writing firmware to the headset is disabled in this version. "
-                                "You can download and check firmware, change voice prompts and "
-                                "save a new firmware file."), objectName="muted", wordWrap=True)
-        lay.addWidget(note)
+        if not IS_LINUX:
+            note = _("On this system you can change voice prompts and save a new firmware file. "
+                     "Installing it on the headset only works on Linux for now.")
+        elif not dfu.REAL_FLASH_ENABLED:
+            note = _("You can install voice prompts on the Sena 30K V2. Installing complete firmware "
+                     "is still disabled in this version.")
+        else:
+            note = ""
+        if note:
+            lay.addWidget(QLabel("🔒 " + note, objectName="muted", wordWrap=True))
         lay.addStretch(1)
 
         self.model.currentIndexChanged.connect(self._model_changed)
@@ -1624,18 +1640,26 @@ class PromptsPage(QWidget):
 # =============================================================================
 # Seite: Info
 # =============================================================================
+def auto_update_check(settings: QSettings) -> bool:
+    return str(settings.value("check_updates", "1")) != "0"
+
+
 class AboutPage(QWidget):
     def __init__(self, win: "MainWindow"):
         super().__init__()
         self.win = win
-        lay = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        inner = QWidget()
+        outer.addWidget(page_scroll(inner))
+        lay = QVBoxLayout(inner)
         lay.setContentsMargins(28, 24, 28, 24)
         lay.setSpacing(16)
         lay.addWidget(QLabel(_("About"), objectName="h1"))
         f, c = card()
         head = QHBoxLayout()
         icon = QLabel()
-        icon.setPixmap(QIcon(ICON_PATH).pixmap(64, 64))
+        icon.setPixmap(app_icon().pixmap(64, 64))
         head.addWidget(icon)
         tl = QVBoxLayout()
         tl.addWidget(QLabel(f"{APP_NAME} {__version__}", objectName="h2"))
@@ -1698,6 +1722,17 @@ class AboutPage(QWidget):
         info = QLabel("<br>".join(lines), wordWrap=True, objectName="muted")
         info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         c.addWidget(info)
+        row = QHBoxLayout()
+        self.update_btn = QPushButton(_("Check for app updates"))
+        self.update_btn.clicked.connect(lambda: win.updates.check(quiet=False))
+        row.addWidget(self.update_btn)
+        self.auto_update = QCheckBox(_("Also when the app starts"))
+        self.auto_update.setToolTip(_("Asks GitHub for the newest version. Nothing is installed without your click."))
+        self.auto_update.setChecked(auto_update_check(win.settings))
+        self.auto_update.toggled.connect(lambda on: win.settings.setValue("check_updates", "1" if on else "0"))
+        row.addWidget(self.auto_update)
+        row.addStretch(1)
+        c.addLayout(row)
         if IS_LINUX:
             row = QHBoxLayout()
             self.menu_btn = QPushButton(_("Add to application menu"))
@@ -1713,7 +1748,7 @@ class AboutPage(QWidget):
 
     def add_to_menu(self):
         try:
-            path = appcore.install_desktop_entry(appimage=os.environ.get("APPIMAGE"))
+            path = appcore.install_desktop_entry(appimage=os.environ.get("APPIMAGE"), dark=is_dark())
         except OSError as exc:
             return self.win.error(_("The menu entry could not be created."), str(exc))
         self.win.status(_("Added to the application menu: {p}", p=path))
@@ -1725,6 +1760,114 @@ class AboutPage(QWidget):
 
     def refresh(self):
         pass
+
+
+# =============================================================================
+# App-Updates
+# =============================================================================
+class UpdateBar(QFrame):
+    """Leiste über den Seiten: neue Version melden, installieren, neu starten."""
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__(objectName="card")
+        self.win = win
+        self.release: Optional[updater.Release] = None
+        self.busy = self.ready = False
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(18, 6, 18, 6)
+        self.text = QLabel(wordWrap=True, openExternalLinks=True)
+        self.bar = QProgressBar(textVisible=False)
+        self.bar.setFixedWidth(150)
+        self.button = primary("")
+        self.later = QPushButton(_("Later"))
+        lay.addWidget(self.text, 1)
+        for w in (self.bar, self.button, self.later):
+            lay.addWidget(w)
+        self.button.clicked.connect(self._clicked)
+        self.later.clicked.connect(self.hide)
+        self.bar.hide()
+        self.hide()
+
+    def check(self, quiet: bool = True):
+        """quiet: beim Start – ohne Internet keine Meldung."""
+        if self.busy or self.ready:
+            return self.show()
+        self.busy = True
+
+        def done(rel):
+            self.busy = False
+            if rel is not None:
+                self.offer(rel)
+            elif not quiet:
+                self.win.status(_("You have the newest version."))
+
+        def failed(msg):
+            self.busy = False
+            if not quiet:
+                self.win.error(_("The update check failed."), msg)
+        run_task(self, lambda report: updater.check(__version__), done, failed)
+
+    def offer(self, rel: updater.Release):
+        self.release = rel
+        self.text.setText(_("{app} {version} is available.", app=APP_NAME, version=rel.version)
+                          + f' <a href="{updater.PAGE_URL}">' + _("What is new?") + "</a>")
+        self.button.setText(_("Update now") if self._target() else _("Open download page"))
+        self.show()
+
+    def _target(self) -> Optional[str]:
+        return updater.appimage_path() if self.release and self.release.url else None
+
+    def _clicked(self):
+        if self.ready:
+            return self._restart()
+        path = self._target()
+        if path is None:
+            QDesktopServices.openUrl(QUrl(updater.PAGE_URL))
+            return
+        rel = self.release
+        self.busy = True
+        self.button.hide()
+        self.later.hide()
+        self.bar.setRange(0, rel.size)
+        self.bar.setValue(0)
+        self.bar.show()
+        self.text.setText(_("Downloading and checking {version} …", version=rel.version))
+
+        def work(report):
+            step = -1
+            def progress(n, total):
+                nonlocal step
+                if n * 100 // rel.size != step:           # höchstens 100 Meldungen
+                    step = n * 100 // rel.size
+                    report(n)
+            return updater.install(rel, path, progress)
+
+        def finish():
+            self.busy = False
+            self.bar.hide()
+            self.button.show()
+            self.later.show()
+
+        def done(_path):
+            finish()
+            self.ready = True
+            self.text.setText(_("{app} {version} is installed and starts the next time you open the app.",
+                                app=APP_NAME, version=rel.version))
+            self.button.setText(_("Restart now"))
+
+        def failed(msg):
+            finish()
+            self.offer(rel)
+            self.win.error(_("The update failed. Your current version is unchanged."), msg)
+        run_task(self, work, done, failed, self.bar.setValue)
+
+    def _restart(self):
+        s = self.win.core.session
+        if s is not None and s.replacements and QMessageBox.question(
+                self, APP_NAME, _("Replaced sounds that you have not saved will be lost. Restart anyway?")
+                ) != QMessageBox.StandardButton.Yes:
+            return
+        self.win.restart()
 
 
 # =============================================================================
@@ -1740,7 +1883,7 @@ class MainWindow(QMainWindow):
         self.installing: Optional[InstallDialog] = None
         self.player = Player(self)
         self.setWindowTitle(f"{APP_NAME} (Beta)" if IS_BETA else APP_NAME)
-        self.setWindowIcon(QIcon(ICON_PATH))
+        self.setWindowIcon(app_icon())
         self.resize(1080, 760)
         geo = settings.value("geometry")
         if geo is not None:
@@ -1770,7 +1913,13 @@ class MainWindow(QMainWindow):
         sep.setFixedWidth(1)
         h.addWidget(self.nav)
         h.addWidget(sep)
-        h.addWidget(self.pages, 1)
+        right = QVBoxLayout()
+        right.setSpacing(0)
+        self.updates = UpdateBar(self)
+        self.updates.setStyleSheet("QFrame#card { margin: 10px 28px 0 28px; }")
+        right.addWidget(self.updates)
+        right.addWidget(self.pages, 1)
+        h.addLayout(right, 1)
         self.setCentralWidget(central)
         self.statusBar().setSizeGripEnabled(False)
 
@@ -2036,9 +2185,13 @@ def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selfte
                    QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
             app.installTranslator(tr)
     apply_theme(app)
-    app.setWindowIcon(QIcon(ICON_PATH))
+    app.setWindowIcon(app_icon())
+    if IS_LINUX and not selftest:
+        appcore.sync_desktop_icon(is_dark())       # Taskleiste und Startmenü nehmen das Symbol von dort
     win = MainWindow(appcore.App(), settings)
     win.show()
+    if not selftest and auto_update_check(settings):
+        QTimer.singleShot(1500, win.updates.check)
     if selftest:                                  # für Paket-Tests: Fenster bauen, kurz laufen, beenden
         shots = os.environ.get("OPENSENA_SELFTEST_SHOTS")  # Ordner: Bild jeder Seite speichern
 
@@ -2053,10 +2206,10 @@ def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selfte
             app.quit()
         QTimer.singleShot(1500, grab_pages)
         code = app.exec()
-        ok = win.nav.count() == 4 and not QIcon(ICON_PATH).isNull()
+        ok = win.nav.count() == 4 and not app_icon().isNull()
         line = (f"selftest {'ok' if ok else 'FAILED'}: platform={app.platformName()} qt={qVersion()} "
                 f"lang={i18n.language()} firmware={'yes' if win.core.session else 'no'} "
-                f"svg-icon={'yes' if not QIcon(ICON_PATH).pixmap(32, 32).isNull() else 'no'} "
+                f"svg-icon={'yes' if not app_icon().pixmap(32, 32).isNull() else 'no'} "
                 f"os={sys.platform}")
         if sys.stdout is not None:                     # Fensterprogramm ohne Konsole: kein stdout
             print(line, flush=True)

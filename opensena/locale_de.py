@@ -211,10 +211,14 @@ DE: dict[str, str] = {
     "{file} loaded (version {version}).": "{file} geladen (Version {version}).",
     "Downloads the newest firmware directly from Sena and checks it.":
         "Lädt die neueste Firmware direkt von Sena und prüft sie.",
-    "Writing firmware to the headset is disabled in this version. You can download and check "
-    "firmware, change voice prompts and save a new firmware file.":
-        "Das Aufspielen auf das Headset ist in dieser Version gesperrt. Du kannst Firmware "
-        "laden und prüfen, Ansagen ändern und eine neue Firmware-Datei speichern.",
+    "On this system you can change voice prompts and save a new firmware file. Installing it on "
+    "the headset only works on Linux for now.":
+        "Auf diesem System kannst du Ansagen ändern und eine neue Firmware-Datei speichern. "
+        "Aufs Headset aufspielen geht bisher nur unter Linux.",
+    "You can install voice prompts on the Sena 30K V2. Installing complete firmware is still "
+    "disabled in this version.":
+        "Ansagen kannst du auf das Sena 30K V2 aufspielen. Das Aufspielen der kompletten Firmware "
+        "ist in dieser Version noch gesperrt.",
 
     # Firmware
     "Latest firmware from Sena": "Neueste Firmware von Sena",
@@ -428,4 +432,28 @@ DE: dict[str, str] = {
         "Beta-Version: bisher mit einem Sena 30K V2 getestet, nicht auf jedem System. "
         "Probleme bitte melden.",
     "Report a problem": "Problem melden",
+
+    # App-Updates
+    "Later": "Später",
+    "{app} {version} is available.": "{app} {version} ist da.",
+    "What is new?": "Was ist neu?",
+    "Update now": "Jetzt aktualisieren",
+    "Open download page": "Download-Seite öffnen",
+    "You have the newest version.": "Du hast die neueste Version.",
+    "The update check failed.": "Die Suche nach Updates hat nicht geklappt.",
+    "Downloading and checking {version} …": "{version} wird geladen und geprüft …",
+    "{app} {version} is installed and starts the next time you open the app.":
+        "{app} {version} ist installiert und startet beim nächsten Öffnen.",
+    "The update failed. Your current version is unchanged.":
+        "Das Update hat nicht geklappt. Deine bisherige Version ist unverändert.",
+    "Replaced sounds that you have not saved will be lost. Restart anyway?":
+        "Ersetzte Sounds, die du nicht gespeichert hast, gehen verloren. Trotzdem neu starten?",
+    "Check for app updates": "Nach App-Updates suchen",
+    "Also when the app starts": "Auch beim Start der App",
+    "Asks GitHub for the newest version. Nothing is installed without your click.":
+        "Fragt GitHub nach der neuesten Version. Ohne deinen Klick wird nichts installiert.",
+    "The answer from GitHub could not be read.": "Die Antwort von GitHub war nicht lesbar.",
+    "GitHub could not be reached: {e}": "GitHub war nicht erreichbar: {e}",
+    "There is no verifiable file for this system.": "Für dieses System gibt es keine prüfbare Datei.",
+    "The new version does not start on this system.": "Die neue Version startet auf diesem System nicht.",
 }

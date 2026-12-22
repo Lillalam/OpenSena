@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="opensena/data/opensena-dark.svg">
+    <img src="opensena/data/opensena.svg" width="112" alt="OpenSena">
+  </picture>
+</p>
+
 # OpenSena – Sena Device Manager for Linux (unofficial)
 
 **Your own voice prompts for the Sena 30K – and finally a Sena Device Manager for Linux.**
@@ -14,6 +21,10 @@ motorcycle intercom, for Arch, CachyOS, Ubuntu, Debian, Fedora, Mint and others.
 Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
 ![OpenSena – voice prompts](docs/screenshots/prompts-en.png)
+
+| Start | Firmware |
+|---|---|
+| ![Start page: headset detected](docs/screenshots/start-en.png) | ![Firmware page: newest version from Sena](docs/screenshots/firmware-en.png) |
 
 > [!WARNING]
 > **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.1); the Windows and macOS
@@ -69,7 +80,8 @@ procedure, English and German, light and dark mode.
 
 ## Download
 
-Get the file for your system from the [releases page](../../releases) (currently a **beta** version):
+Get the file for your system from the [releases page](../../releases) (currently a **beta** version).
+Up to beta 3 the app was called "SDM Linux", so those files still start with `SDM_Linux-`:
 
 | System | File | How to start |
 |---|---|---|
@@ -117,6 +129,16 @@ Open the `.dmg` and drag **OpenSena** to *Applications*.
 > The app is **not notarized by Apple**. macOS blocks it on first start: open
 > *System Settings* → *Privacy & Security* and click **Open Anyway** at the bottom
 > (older macOS: right-click the app → *Open*). Builds are for Apple silicon (M1 and newer).
+
+## Updates
+
+From beta 4 on, the app looks for a new version when it starts (can be switched off on the **About**
+page). It only asks GitHub for the newest version; nothing is installed without your click.
+
+- **Linux (AppImage):** *Update now* downloads the new version, verifies its SHA-256 checksum and that it
+  starts, and then replaces the AppImage file. The file name stays the same, so menu entries and
+  shortcuts keep working. If anything fails, you keep your current version.
+- **Windows and macOS:** the app opens the download page.
 
 ## Command line
 

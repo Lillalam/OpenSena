@@ -394,6 +394,76 @@ class TestQtWindow(QtCase):
         self.assertFalse(self.win.firmware.flash_btn.isEnabled())
         self.assertFalse(self.win.prompts.save_btn.isEnabled())
 
+    def test_icon_follows_theme(self):
+        def pixels():
+            icon = qtapp.app_icon()
+            self.assertFalse(icon.isNull())
+            return icon.pixmap(64, 64).toImage()
+        light = pixels()
+        self.addCleanup(qtapp.apply_theme, self.qapp, dark=False)
+        qtapp.apply_theme(self.qapp, dark=True)
+        self.assertNotEqual(pixels(), light)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "nur Linux")
+    def test_menu_icon_follows_theme(self):
+        with mock.patch.dict(os.environ, {"HOME": self.tmp}):
+            self.assertFalse(appcore.sync_desktop_icon(True))                 # ohne Menüeintrag: nichts
+            path = appcore.install_desktop_entry(appimage="/x/App.AppImage")
+            light = open(path).read()
+            self.assertTrue(appcore.sync_desktop_icon(True))
+            dark = open(path).read()
+            self.assertEqual(dark, light.replace("/opensena.svg", "/opensena-dark.svg"))
+            self.assertTrue(os.path.isfile(dark.split("Icon=")[1].split("\n")[0]))
+            self.assertFalse(appcore.sync_desktop_icon(True))
+            self.assertTrue(appcore.sync_desktop_icon(False))
+            self.assertEqual(open(path).read(), light)
+            own = light.replace(light.split("Icon=")[1].split("\n")[0], "/home/x/eigenes.png")
+            with open(path, "w") as fh:
+                fh.write(own)
+            self.assertFalse(appcore.sync_desktop_icon(True))                 # eigenes Symbol bleibt
+            self.assertEqual(open(path).read(), own)
+
+    def test_update_bar(self):
+        bar, up = self.win.updates, qtapp.updater
+        self.assertTrue(bar.isHidden())
+        with mock.patch.object(up, "check", return_value=None):
+            bar.check(quiet=False)
+            wait_tasks(bar)
+        self.assertTrue(bar.isHidden())
+        with mock.patch.object(up, "check", side_effect=up.UpdateError("offline")):
+            bar.check()
+            wait_tasks(bar)
+            self.assertEqual(self.errors, [])                        # beim Start still
+            bar.check(quiet=False)
+            wait_tasks(bar)
+        self.assertEqual(len(self.errors), 1)
+        self.errors.clear()
+        rel = up.Release("9.0.0", url="https://x", size=100, sha256="0" * 64)
+        with mock.patch.object(up, "check", return_value=rel), \
+                mock.patch.object(up, "appimage_path", return_value=None), \
+                mock.patch.object(qtapp.QDesktopServices, "openUrl") as web:
+            bar.check()
+            wait_tasks(bar)
+            self.assertFalse(bar.isHidden())
+            bar.button.click()                                       # nicht aus dem AppImage: Webseite
+            web.assert_called_once()
+        with mock.patch.object(up, "appimage_path", return_value="/x.AppImage"), \
+                mock.patch.object(up, "install", side_effect=up.UpdateError("kaputt")):
+            bar.button.click()
+            wait_tasks(bar)
+            self.assertEqual(len(self.errors), 1)
+            self.assertFalse(bar.ready)
+        self.errors.clear()
+        with mock.patch.object(up, "appimage_path", return_value="/x.AppImage"), \
+                mock.patch.object(up, "install", side_effect=lambda r, p, progress: progress(50, 100)), \
+                mock.patch.object(self.win, "restart") as restart:
+            bar.button.click()
+            wait_tasks(bar)
+            self.assertTrue(bar.ready)
+            bar.button.click()
+            restart.assert_called_once()
+        self.assertLess(self.win.minimumSizeHint().width(), 1000)
+
     def test_empty_state_without_firmware(self):
         self.core.session = None
         self.win.refresh_all()

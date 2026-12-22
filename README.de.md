@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="opensena/data/opensena-dark.svg">
+    <img src="opensena/data/opensena.svg" width="112" alt="OpenSena">
+  </picture>
+</p>
+
 # OpenSena – Sena Device Manager für Linux (inoffiziell)
 
 **Eigene Sprachansagen für das Sena 30K – und endlich ein Sena Device Manager für Linux.**
@@ -14,6 +21,10 @@ Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad
 30K V2, für Arch, CachyOS, Ubuntu, Debian, Fedora, Mint und andere.
 
 ![OpenSena – Sprachansagen](docs/screenshots/prompts-de.png)
+
+| Start | Firmware |
+|---|---|
+| ![Startseite: Headset erkannt](docs/screenshots/start-de.png) | ![Firmware-Seite: neueste Version von Sena](docs/screenshots/firmware-de.png) |
 
 > [!WARNING]
 > **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.1) getestet, die Windows- und
@@ -70,7 +81,8 @@ Deutsch und Englisch, hell und dunkel.
 
 ## Herunterladen
 
-Die Datei für dein System von der [Release-Seite](../../releases) laden (derzeit eine **Beta**-Version):
+Die Datei für dein System von der [Release-Seite](../../releases) laden (derzeit eine **Beta**-Version).
+Bis Beta 3 hieß die App „SDM Linux“, die Dateien dort beginnen noch mit `SDM_Linux-`:
 
 | System | Datei | Starten |
 |---|---|---|
@@ -119,6 +131,16 @@ Die `.dmg` öffnen und **OpenSena** in *Programme* ziehen.
 > Die App ist **nicht bei Apple notarisiert**. macOS blockiert sie beim ersten Start:
 > *Systemeinstellungen* → *Datenschutz & Sicherheit* → unten **Dennoch öffnen**
 > (ältere macOS-Versionen: Rechtsklick auf die App → *Öffnen*). Für Macs mit Apple-Chip (M1 und neuer).
+
+## Updates
+
+Ab Beta 4 sucht die App beim Start nach einer neuen Version (abschaltbar auf der Seite **Info**). Dafür
+fragt sie nur GitHub nach der neuesten Version. Ohne deinen Klick wird nichts installiert.
+
+- **Linux (AppImage):** *Jetzt aktualisieren* lädt die neue Version, prüft ihre SHA-256-Prüfsumme und ob
+  sie startet, und ersetzt dann die AppImage-Datei. Der Dateiname bleibt gleich, damit Menüeintrag und
+  Verknüpfungen weiter funktionieren. Schlägt etwas fehl, bleibt deine bisherige Version.
+- **Windows und macOS:** Die App öffnet die Download-Seite.
 
 ## Kommandozeile
 

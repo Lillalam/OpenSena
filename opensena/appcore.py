@@ -8,6 +8,7 @@ from __future__ import annotations
 import glob
 import io
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -453,17 +454,46 @@ def desktop_quote(arg: str) -> str:
     return f'"{inner}"'
 
 
-def install_desktop_entry(python: Optional[str] = None, *, appimage: Optional[str] = None) -> str:
+def _copy_icon(dark: bool) -> str:
+    """Helles oder dunkles Symbol unter ~/.local/share ablegen; gibt den Pfad zurück."""
+    icons = os.path.join(os.path.expanduser("~"), ".local", "share", "icons", "hicolor", "scalable", "apps")
+    os.makedirs(icons, exist_ok=True)
+    name = "opensena-dark.svg" if dark else "opensena.svg"
+    shutil.copyfile(os.path.join(DATA, name), os.path.join(icons, name))
+    return os.path.join(icons, name)
+
+
+def sync_desktop_icon(dark: bool) -> bool:
+    """Symbol des vorhandenen Menüeintrags an hell/dunkel anpassen (Startmenü und Taskleiste).
+
+    Nur die Icon-Zeile ändert sich, und nur, wenn sie auf ein Symbol dieser App zeigt.
+    """
+    path = os.path.join(os.path.expanduser("~"), ".local", "share", "applications", "opensena.desktop")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            old = fh.read()
+        m = re.search(r"^Icon=.*/(opensena(?:-dark)?\.svg)$", old, re.M)
+        if not m or m[1] == ("opensena-dark.svg" if dark else "opensena.svg"):
+            return False
+        icon = _copy_icon(dark).replace("\\", "\\\\")
+        tmp = path + ".neu"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(old[:m.start()] + "Icon=" + icon + old[m.end():])
+        os.replace(tmp, path)
+    except OSError:
+        return False
+    return True
+
+
+def install_desktop_entry(python: Optional[str] = None, *, appimage: Optional[str] = None,
+                          dark: bool = False) -> str:
     """Menüeintrag + Symbol unter ~/.local/share anlegen.
 
     Aus dem AppImage: ``appimage`` = Pfad der AppImage-Datei (Umgebungsvariable APPIMAGE).
     """
     import sys
     home = os.path.join(os.path.expanduser("~"), ".local", "share")
-    icons = os.path.join(home, "icons", "hicolor", "scalable", "apps")
-    os.makedirs(icons, exist_ok=True)
-    icon = os.path.join(icons, "opensena.svg")
-    shutil.copyfile(os.path.join(DATA, "opensena.svg"), icon)
+    icon = _copy_icon(dark)
     d = os.path.join(home, "applications")
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, "opensena.desktop")

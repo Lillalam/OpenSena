@@ -14,5 +14,5 @@ Untermodule werden bewusst nicht automatisch importiert, damit z. B.
 ``import opensena.devices`` auch ohne libusb funktioniert.
 """
 
-__version__ = "0.1.0-beta.3"
+__version__ = "0.1.0-beta.4"
 __all__ = ["__version__"]
