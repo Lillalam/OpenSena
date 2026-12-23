@@ -788,7 +788,7 @@ def hid_send(h, op, p2=0, p3=0, data=b""):
 
 
 def hid_status(h, max_reads=100, timeout=1.0):
-    """Wie 0x4bd520: lesen, solange in[2]==1; Erfolg ⇔ in[2]==0 (vorbelegt 0xFF)."""
+    """Lesen, solange in[2]==1; Erfolg ⇔ in[2]==0 (vorbelegt 0xFF)."""
     reads = 0
     while reads < max_reads:
         r = h.read(67, timeout)

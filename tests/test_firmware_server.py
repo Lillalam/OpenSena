@@ -1,7 +1,6 @@
 """Tests für opensena/firmware_server.py – Index-Parser und Versionsvergleich.
 
-Offline: nutzt die Kopie des echten `Firmware`-Index vom 2026-12-21
-(research/Firmware.index.2026-12-21.txt). Kein Netz, kein Download.
+Offline: nutzt nachgebaute Index-Texte. Kein Netz, kein Download.
 """
 import os
 import sys
@@ -12,8 +11,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from opensena import firmware_server as fs
-
-INDEX = os.path.join(ROOT, "research", "Firmware.index.2026-12-21.txt")
 
 SAMPLE = """SENA
 33iV2:v4.1:33i-v4.1-build0.img
@@ -68,14 +65,21 @@ class TestParser(unittest.TestCase):
             fs.model_key_for_pid(0x1234)
 
 
-@unittest.skipUnless(os.path.exists(INDEX), "Index-Kopie fehlt")
-class TestRealIndex(unittest.TestCase):
-    """Gegen die echte Index-Kopie vom 2026-12-21."""
+class TestLongIndex(unittest.TestCase):
+    """Nachgebauter Index mit vielen Modellen, allen Sprachen, BOM-freiem Text und CRLF."""
 
     @classmethod
     def setUpClass(cls):
-        with open(INDEX, encoding="utf-8-sig") as fh:
-            cls.text = fh.read()
+        def block(model, ver, file, patch=None):
+            rows = [f"{model}:{ver}:{lang}:{file}" for lang in fs.LANGUAGES]
+            return rows + ([f"{model}:{patch}"] if patch is not None else [])
+        rows = ["SENA"]
+        for i in range(20):
+            rows += block(f"DEMO{i}", f"v1.{i}", f"demo{i}-v1.{i}.img", i % 3)
+        rows += block("30K", "v3.5", "30K_v3.5-build0.img")
+        rows += block("30KDEMO", "v9.9", "falsch.img", 9)
+        rows += block("30KV2", "v4.5", "30K-v4.5.2-build0.img", 2)
+        cls.text = "\r\n".join(rows) + "\r\n"
 
     def test_30k_is_v3_5(self):
         entries = fs.parse_manifest(self.text, model="30K")

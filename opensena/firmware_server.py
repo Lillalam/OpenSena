@@ -1,11 +1,11 @@
 """Firmware-Download vom Sena-Server.
 
 Grundlage (beobachtet, aus SenaDeviceManagerForWindows.exe, v4.4.18):
-  - Basis-URL        0x88e568 (UTF-16): https://firmware.sena.com/senabluetoothmanager/
-  - China-Spiegel    0x88e5c8 (UTF-16): https://firmware.senachina.com/senabluetoothmanager/
+  - Basis-URL        https://firmware.sena.com/senabluetoothmanager/
+  - China-Spiegel    https://firmware.senachina.com/senabluetoothmanager/
   - Hilfe/Release-Notes unter .../SenaBluetoothDeviceManagerForWindowsHelp/Contents/Resources/<Sprache>/
 
-Das Manifest-/Index-Format ist bestätigt (research/exe-server.md, Parser @0x742f8b):
+Das Manifest-/Index-Format ist bestätigt:
 Index-Datei `Firmware` (Klartext, kein XML/JSON), Zeilen LF-getrennt, Felder `:`-getrennt
 und getrimmt. Erste Zeile `SENA` wird übersprungen. Formen:
   MODELL:vMAJ.MIN:DATEI               (ohne Sprache)
@@ -28,7 +28,7 @@ import urllib.request
 import urllib.error
 from typing import Callable, Optional
 
-# Sprachen in der festen Reihenfolge des Index (beobachtet @0x742f8b ff.)
+# Sprachen in der festen Reihenfolge des Index
 
 def default_cache_dir() -> str:
     """Ablage für heruntergeladene Firmware.
@@ -191,7 +191,7 @@ def download(url: str, dest_path: str, *, expected_size: Optional[int] = None,
 
 
 def model_key_for_pid(pid: int, *, v2_flag: bool = True) -> str:
-    """Index-Schlüssel aus dem HID-Modell-Code (beobachtet: FUN_00775880).
+    """Index-Schlüssel aus dem HID-Modell-Code.
 
     0x3110 -> "30K"; 0x3211 -> "30KV2" (mit flag=1, so rufen Download und
     Parser auf), sonst "30K".
@@ -223,7 +223,7 @@ def parse_manifest(text: str, *, model: Optional[str] = None,
                    base_url: str = BASE_URLS[0]) -> list[FirmwareEntry]:
     """Zerlegt den `Firmware`-Index in Firmware-Einträge.
 
-    Bildet den EXE-Parser nach (@0x742f8b–0x743990): Einträge je Modell stehen
+    Einträge je Modell stehen
     zusammen; eine `MODELL:N`-Zeile setzt die Patch-Stelle für den ganzen Block
     (fehlt sie, ist der Patch 0). SPRACHE == "OTA" beendet den Block.
     """
@@ -323,7 +323,7 @@ def revisions_for_model(model: str, *, timeout: float = DEFAULT_TIMEOUT) -> list
 
 def is_update_available(dev_major: int, dev_minor: int, srv: FirmwareEntry, *,
                         dev_patch: int = 0, dev_rc: bool = False) -> bool:
-    """Versionsvergleich wie die EXE (FUN_0073ded0 @0x73f9d1–0x73fb37).
+    """Versionsvergleich wie im Windows-Programm.
 
     cmp = devMaj != srvMaj ? devMaj - srvMaj : devMin - srvMin
     Update, wenn cmp < 0, oder cmp == 0 und Server-Patch > Geräte-Patch,

@@ -2,8 +2,8 @@
 """CSR-/Sena-DFU-Firmwaredateien prüfen, zerlegen und neu packen.
 
 Das Format wurde aus ``DFUEngine.dll`` (CSR BlueSuite 2.3.0.15, so wie der
-Sena Bluetooth Device Manager sie mitliefert) rekonstruiert. Siehe
-``research/dfu-format.md``. Dieses Modul braucht nur die Standardbibliothek und
+Sena Bluetooth Device Manager sie mitliefert) rekonstruiert.
+Dieses Modul braucht nur die Standardbibliothek und
 spricht nie ein Gerät an.
 
 Dateiaufbau (alle Mehrbyte-Zahlen Little-Endian)::
@@ -67,19 +67,19 @@ __all__ = [
 ]
 
 # --------------------------------------------------------------------------
-# Konstanten (Adressen beziehen sich auf DFUEngine.dll, Image-Basis 0x10000000)
+# Konstanten (aus DFUEngine.dll)
 # --------------------------------------------------------------------------
 
 SUFFIX_LEN = 16                     # DFU-Suffix; die DLL entfernt immer genau 16 Bytes
 SUFFIX_FORMAT = "<HHHH3sBI"         # bcdDevice, idProduct, idVendor, bcdDFU, ucDfuSignature, bLength, dwCRC
-SUFFIX_SIGNATURE = b"UFD"           # Bytefolge in der Datei (0x100353bc)
-BCD_DFU_1_0 = 0x0100                # einzige akzeptierte bcdDFU (0x100097d5)
+SUFFIX_SIGNATURE = b"UFD"           # Bytefolge in der Datei
+BCD_DFU_1_0 = 0x0100                # einzige akzeptierte bcdDFU
 
-CSR_MAGICS = (b"CSR-dfu1", b"CSR-dfu2")   # 0x10035448 / 0x10035450
-CSR_HEADER_READ_MAX = 0x3C8         # die DLL liest höchstens so viele Header-Bytes (0x10009dc0)
-CSR_HEADER_MIN = 0x10               # Mindest-Headerlänge (0x10009fb3)
+CSR_MAGICS = (b"CSR-dfu1", b"CSR-dfu2")
+CSR_HEADER_READ_MAX = 0x3C8         # die DLL liest höchstens so viele Header-Bytes
+CSR_HEADER_MIN = 0x10               # Mindest-Headerlänge
 CSR_HEADER_V1_LEN = 0x64            # Header ohne Unicode-Kommentarfeld
-CSR_HEADER_V2_MIN = 0x68            # ab hier existiert das Feld bei 0x64 (0x1000a1f9)
+CSR_HEADER_V2_MIN = 0x68            # ab hier existiert das Feld bei 0x64
 CSR_SECTION_COUNT = 5
 OFF_MAGIC = 0x00
 OFF_VERSION = 0x08                  # u16, muss >= 1 sein
@@ -87,7 +87,7 @@ OFF_TOTAL_LENGTH = 0x0A             # u32 (unausgerichtet), Semantik unsicher, s
 OFF_HEADER_LENGTH = 0x0E            # u16
 OFF_ASCII_COMMENT = 0x10            # 64 Bytes ASCII, mit Leerzeichen aufgefüllt
 ASCII_COMMENT_LEN = 0x40
-OFF_SECTION_LENGTHS = 0x50          # 5 x u32 (0x10009cc0)
+OFF_SECTION_LENGTHS = 0x50          # 5 x u32
 OFF_UNICODE_COMMENT_LEN = 0x64      # u32, Länge des UTF-16LE-Kommentars in Bytes
 INNER_CRC_LEN = 4
 
@@ -157,7 +157,7 @@ def crc32_dfu(data: bytes | bytearray | memoryview, state: int = 0xFFFFFFFF) -> 
 
 
 def crc32_dfu_reference(data: bytes | bytearray | memoryview, state: int = 0xFFFFFFFF) -> int:
-    """Tabellen-Implementierung wie in der DLL (0x10001d50), langsam; für Tests."""
+    """Tabellen-Implementierung wie in der DLL, langsam; für Tests."""
     crc = state & 0xFFFFFFFF
     for byte in bytes(data):
         crc = (crc >> 8) ^ _CRC_TABLE[(crc ^ byte) & 0xFF]
@@ -255,7 +255,7 @@ class CsrHeader:
 
     @classmethod
     def parse(cls, content: bytes) -> "CsrHeader | None":
-        """Header wie die DLL lesen (0x10009dc0): 16 Bytes, dann min(Headerlänge, 0x3c8)
+        """Header wie die DLL lesen: 16 Bytes, dann min(Headerlänge, 0x3c8)
         Bytes; was jenseits der Headerlänge liegt, gilt als 0. ``None`` bei < 16 Bytes."""
         if len(content) < CSR_HEADER_MIN:
             return None
@@ -376,8 +376,8 @@ class Finding:
 class DllVerdict:
     """Was ``DFUEngine::IsDFUFileValid(path)`` sagen würde.
 
-    ``state`` entspricht dem Feld, das die DLL im Datei-Info-Cache ablegt
-    (0x1000d55e..0x1000d570): 0 = Laden fehlgeschlagen, 1 = DFU-Suffix + dwCRC ok,
+    ``state`` entspricht dem Feld, das die DLL im Datei-Info-Cache ablegt:
+    0 = Laden fehlgeschlagen, 1 = DFU-Suffix + dwCRC ok,
     2 = zusätzlich gültiger CSR-Header mit innerem CRC. ``IsDFUFileValid`` liefert
     ``state != 0``.
     """
@@ -406,7 +406,7 @@ class DllVerdict:
 # --------------------------------------------------------------------------
 
 def dll_csr_valid(content: bytes) -> bool:
-    """DFUFile2-Prüfung (0x10009e50) auf dem Inhalt (Datei ohne die letzten 16 Bytes)."""
+    """DFUFile2-Prüfung auf dem Inhalt (Datei ohne die letzten 16 Bytes)."""
     if len(content) < CSR_HEADER_MIN:
         return False                                   # 16-Byte-Lesen schlägt fehl
     hl = _u16(content, OFF_HEADER_LENGTH)
@@ -425,7 +425,7 @@ def dll_csr_valid(content: bytes) -> bool:
 
 
 def dll_check(data: bytes) -> DllVerdict:
-    """DFUFile::Load (0x10009540) + Zustandsberechnung von IsDFUFileValid nachbilden."""
+    """DFUFile::Load + Zustandsberechnung von IsDFUFileValid nachbilden."""
     size = len(data)
     if size <= SUFFIX_LEN:
         return DllVerdict(0, RC_FILE_TOO_SHORT, RESULT_TEXT[RC_FILE_TOO_SHORT], False)
@@ -444,7 +444,7 @@ def dll_check(data: bytes) -> DllVerdict:
 
 
 def dll_ascii_comment(text: str) -> bytes:
-    """ASCII-Feld so füllen wie SetDFUFileComment (0x1000a4b0): 64 UTF-16-Einheiten,
+    """ASCII-Feld so füllen wie SetDFUFileComment: 64 UTF-16-Einheiten,
     alles außerhalb 0x20..0x7e wird zum Leerzeichen, Rest mit Leerzeichen aufgefüllt."""
     units = struct.unpack(f"<{len(text.encode('utf-16-le')) // 2}H", text.encode("utf-16-le"))
     out = bytearray()
@@ -634,7 +634,7 @@ class DfuFile:
         return self.content[end: self.body_end] if end < self.body_end else b""
 
     def dll_comment(self) -> str:
-        """Kommentar wie DFUFile2::GetComment (0x1000a180)."""
+        """Kommentar wie DFUFile2::GetComment."""
         if not self.verdict.csr_valid or not self.header:
             return ""
         h = self.header
@@ -839,7 +839,7 @@ class DfuFile:
 # --------------------------------------------------------------------------
 
 def finalize_dfu(content: bytes, suffix: DfuSuffix) -> bytes:
-    """Inhalt + DFU-Suffix; dwCRC = CRC(Inhalt + erste 12 Suffix-Bytes) wie 0x100094f0."""
+    """Inhalt + DFU-Suffix; dwCRC = CRC(Inhalt + erste 12 Suffix-Bytes)."""
     body = suffix.body_bytes()
     crc = crc32_dfu(body, crc32_dfu(content))
     return bytes(content) + suffix.to_bytes(crc)

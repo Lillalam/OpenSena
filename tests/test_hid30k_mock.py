@@ -1,6 +1,6 @@
 """hid30k.run_update gegen den Simulator MockHid30k (belegter 30K-Ablauf).
 
-Grundlage: research/exe-30k-flow.md §4 (Schritte 1–23).  Der Host-Code
+Der Host-Code
 (opensena/hid30k.py) und der Simulator (tests/mockdev.py) sind unabhängig
 voneinander geschrieben: eigene CRC-16/XMODEM, eigener Versionsvergleich.
 Kein echtes Gerät, keine Downloads; die Zeit läuft über eine VirtualClock,

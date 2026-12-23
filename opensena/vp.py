@@ -51,7 +51,7 @@ FLAG_DIR = 0x80
 FLAG_CODE = 0x40
 RATE = 8000
 ALIGN = 4
-#: Längste erlaubte Ansage: CSR-Vorlagen kürzen die Größe auf 16 Bit (research/prompts-fs.md 3.1).
+#: Längste erlaubte Ansage: CSR-Vorlagen kürzen die Größe auf 16 Bit.
 #: Im Original ist keine Ansage länger als 2,7 s; darüber ist nichts am Gerät geprüft.
 MAX_PROMPT = 0xFFFC
 

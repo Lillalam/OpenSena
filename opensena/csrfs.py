@@ -6,7 +6,6 @@ arbeitet auf dem **FS-Bereich** eines DFU-Containers – also ab der ``fsr_dfu1`
 Bereichs-ID bzw., bei einem rohen Blob, direkt ab dem ``iFel``-Magic. Den
 DFU-Container selbst (``CSR-dfu2`` …) zerlegt ein anderes Modul (``dfufile.py``).
 
-Formatquellen und Belegstand: siehe ``research/prompts-fs.md`` (Abschnitt 2).
 Kurz:
 
 * Alle 32-bit-Felder des FS-**Body** sind PDP-/middle-endian (die beiden 16-bit-
@@ -22,7 +21,7 @@ sich **nicht** neu berechnen (privater Schlüssel fehlt und ist nicht nötig fü
 Analyse). :meth:`CsrFilesystem.build` reicht Signatur und 32-bit-Digest unverändert
 durch und stellt nur die 16-bit-XOR-Quersumme (= 0) wieder her. Ein FS mit
 geänderter Datei hat deshalb eine ungültige Signatur und wird vom Gerät über
-USB-DFU abgewiesen; siehe ``research/prompts-fs.md`` Abschnitt 6.
+USB-DFU abgewiesen.
 
 Reine Standardbibliothek. Keine Netz-/Geräte-/Paketzugriffe.
 """
@@ -34,7 +33,6 @@ from dataclasses import dataclass, field
 
 # ---------------------------------------------------------------------------
 # Format-Konstanten (zentrale, an echter Sena-Firmware prüfbare Annahmen).
-# Siehe research/prompts-fs.md Abschnitt 7.
 # ---------------------------------------------------------------------------
 
 AREA_ID = b"fsr_dfu1"       # ID eines signierten FS-Bereichs im DFU-Container
@@ -322,7 +320,7 @@ class CsrFilesystem:
         * Ohne Änderung an Dateien und mit ``keep_slack=True`` ist das Ergebnis
           byteidentisch zum Original (Round-Trip-Test).
         * Signatur und Digest werden unverändert durchgereicht – sie werden
-          **nicht** neu berechnet (siehe Modul-Doku und research/prompts-fs.md §6).
+          **nicht** neu berechnet (siehe Modul-Doku).
         * ``fix_xor`` setzt ein Slack-Wort so, dass die 16-bit-XOR-Quersumme über den
           Body 0 ergibt.
 

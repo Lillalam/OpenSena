@@ -79,7 +79,7 @@ class ModelTableTest(unittest.TestCase):
         self.assertEqual(len(d.MODELS), len(all_ids))
 
     def test_exe_models_30k_hid(self):
-        # 30K-HID-PIDs aus der EXE-Analyse (research/exe-other-paths.md)
+        # 30K-HID-PIDs
         self.assertEqual(d.lookup(0x092B, 0x3110).base_key, "30K")
         self.assertTrue(d.lookup(0x092B, 0x3120).dfu)
         self.assertEqual(d.lookup(0x092B, 0x3120).base_key, "30K")

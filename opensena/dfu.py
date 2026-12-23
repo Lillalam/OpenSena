@@ -1,7 +1,6 @@
 """Firmware-Update: wählt den richtigen Weg je Modell und ruft ihn auf.
 
-* 30K / Boom 30K (HID-PIDs 0x3110/0x3112, zweites Gerät 0x3120) → :mod:`hid30k`
-  (beobachtet: Update-Dispatcher @0x7365d0 → Thread 0x722170).
+* 30K / Boom 30K (HID-PIDs 0x3110/0x3112, zweites Gerät 0x3120) → :mod:`hid30k`.
 * 30K V2 (0x3211) → eigener Ablauf `hid30k.run_update_v2` (zweites Gerät 0x3220, Protokoll B).
 * Altgeräte (CSR/DFUEngine-Weg) → noch nicht umgesetzt.
 

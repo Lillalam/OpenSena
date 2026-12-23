@@ -1,19 +1,15 @@
 """HID-Transport, Firmware-Container und Update-Ablauf für den Sena 30K.
 
-Grundlage: Reverse Engineering von SenaDeviceManagerForWindows.exe (v4.4.18).
-  * Ablauf:        research/exe-30k-flow.md, Abschnitt 4 (Thread FUN_00722170)
-  * Container:     research/dfuengine.md, Abschnitt 10; am echten
-                   30K_v3.5-build0.img Byte für Byte bestätigt (3 Module, MD5 ok)
-  * Einstellungen: research/exe-settings.md (HID-Cmds 0x03/0x04, PSKEY_USR4)
+Zweck: Zusammenarbeit mit dem Headset unter Linux. Protokoll und Dateiformat sind durch
+Analyse (Reverse Engineering) des Windows-Programms v4.4.18 ermittelt und am echten 30K V2 geprüft.
 
 Der 30K wird NICHT über csrbc/DFUEngine/BCCMD angesprochen, sondern über HID
 (Vendor-UsagePage 0xFF00). Unter Linux genügt /dev/hidraw.
 
 Sicherheit: `run_update()` schreibt nur mit `dry_run=False`. Die CLI verlangt
 zusätzlich eine ausdrückliche Bestätigung. Vor dem ersten Byte wird der ganze
-Container geprüft (Modell-Code, MD5 jedes Moduls) – wie in der EXE (@0x722245,
-@0x7224f7). Der 30K V2 (0x3211) hat einen eigenen Ablauf (FUN_00716f70,
-research/exe-30k-flow.md Abschnitt 7): zweites Gerät 0x3220 über 62-Byte-
+Container geprüft (Modell-Code, MD5 jedes Moduls) – wie in der EXE.
+Der 30K V2 (0x3211) hat einen eigenen Ablauf: zweites Gerät 0x3220 über 62-Byte-
 Set/Get-Report („Protokoll B“), CRC je Block in der Antwort, keine Wiederholungen.
 
 Legende:  [B] beobachtet im Code · [A] abgeleitet · [?] offen
@@ -74,7 +70,7 @@ BLOCK_RETRIES = 20            # [A] EXE wiederholt unbegrenzt; hier begrenzt
 READ_TIMEOUT = 180.0          # EXE liest blockierend; am 30K V2 dauerte `01 05 01` (Löschen) 40 s
 BUSY_POLLS = 10_000
 
-CRC_PATH_MIN_VERSION = (1, 0, 2, 1)   # [B] @0x722f36: ab hier mit 0x5A/0x5B
+CRC_PATH_MIN_VERSION = (1, 0, 2, 1)   # [B] ab hier mit 0x5A/0x5B
 
 #: Container-Magic (@0x18). Die EXE prüft sie NICHT; wir warnen nur.
 CONTAINER_MAGIC = 0xE6C52819
@@ -82,7 +78,7 @@ CONTAINER_MAGIC = 0xE6C52819
 #: Dateinamen-Suffix -> Sprachindex, 0 = ohne Suffix
 LANG_SUFFIX_INDEX = {"fr": 1, "de": 2, "it": 3, "jp": 4, "kr": 5,
                      "es": 6, "dc": 7, "rs": 8, "cn": 9, "fn": 10}
-#: FUN_00705280: Index -> Code für `01 59`
+#: Index -> Code für `01 59`
 LANG_INDEX_TO_CODE = {0: 0, 1: 1, 2: 4, 3: 3, 4: 6, 5: 5, 6: 2,
                       7: 7, 8: 8, 9: 9, 10: 10}
 
@@ -117,7 +113,7 @@ class ContainerError(Hid30kError):
 
 
 # =============================================================================
-# CRC-16/XMODEM (Tabelle @0x86c010: 0000 1021 2042 3063 …)
+# CRC-16/XMODEM (Tabelle: 0000 1021 2042 3063 …)
 # =============================================================================
 def crc16_xmodem(data: bytes, crc: int = 0) -> int:
     for byte in data:
@@ -128,7 +124,7 @@ def crc16_xmodem(data: bytes, crc: int = 0) -> int:
 
 
 # =============================================================================
-# Versionsvergleich FUN_007571a0, mode 0
+# Versionsvergleich
 # =============================================================================
 def compare_version(v: tuple, ref: tuple) -> int:
     """(Major, Minor, Art, Build): erst Major/Minor, dann Art (1 sortiert ganz
@@ -233,7 +229,7 @@ def parse_container(blob: bytes) -> Container:
             raise ContainerError(f"Modul {i} ({l_name}) reicht über das Dateiende")
         data = blob[l_off:l_off + l_len]
         real = hashlib.md5(data).digest()
-        if real != l_md5:                                   # wie @0x7224f7
+        if real != l_md5:
             raise ContainerError(f"Modul {i} ({l_name}): MD5 falsch "
                                  f"({real.hex()} statt {l_md5.hex()})")
         if s_md5 != l_md5:
@@ -358,7 +354,7 @@ def config_words(resp: bytes) -> list[int]:
 
 
 # =============================================================================
-# Update-Ablauf (FUN_00722170)
+# Update-Ablauf
 # =============================================================================
 @dataclass
 class UpdatePlan:
@@ -382,13 +378,12 @@ def plan_from_container(c: Container, *, model_pid: int = PID_30K_APP,
     if model_pid not in SUPPORTED_APP_PIDS + (PID_30K_V2_APP,):
         raise Hid30kError(f"Update für PID 0x{model_pid:04x} ist nicht umgesetzt "
                           "(nur 30K, Boom 30K und 30K V2)")
-    if c.model != model_pid:                                     # @0x722245
+    if c.model != model_pid:
         raise ContainerError(f"Image ist für Modell 0x{c.model:04x}, "
                              f"Gerät meldet 0x{model_pid:04x}")
     if len(c.sections) < 3:
         raise ContainerError(f"30K-Image braucht 3 Module, hat {len(c.sections)}")
-    # 30K/Boom (@0x722170) und V2 (@0x716f70, fester Index 2 @0x717581,
-    # App-Schleife bricht bei Index 2 ab @0x7180fb): Sektion 2 -> zweites Gerät,
+    # 30K/Boom und V2: Sektion 2 -> zweites Gerät,
     # Sektionen 0 und 1 -> App  [B]
     return UpdatePlan(c, model_pid, [c.sections[2]],
                       [c.sections[0], c.sections[1]], language_code)
@@ -458,7 +453,7 @@ def run_update(plan: UpdatePlan, opener: Callable[[int], Transport], *,
                dry_run: bool = True,
                sleep: Callable[[float], None] = time.sleep,
                progress: Optional[Callable[[str, float], None]] = None) -> dict:
-    """Bildet FUN_00722170 Schritt für Schritt nach (exe-30k-flow.md, Abschnitt 4).
+    """Vollständiges Update eines 30K / Boom 30K.
 
     `opener(pid)` öffnet ein HID-Gerät. Bei `dry_run=True` wird kein Gerät
     geöffnet und nichts gesendet.
@@ -557,7 +552,7 @@ def run_update(plan: UpdatePlan, opener: Callable[[int], Transport], *,
             except Hid30kError:
                 pass
         # [?] Die EXE setzt danach ggf. die Sprache in der Konfiguration (01 03/01 04).
-        # Zwei widersprüchliche Zuordnungen (FUN_00705280 vs FUN_00705320) -> hier
+        # Zwei widersprüchliche Zuordnungen -> hier
         # bewusst NICHT umgesetzt; die Konfiguration bleibt unangetastet.
     finally:
         h_new.close()
@@ -566,19 +561,19 @@ def run_update(plan: UpdatePlan, opener: Callable[[int], Transport], *,
 
 
 # =============================================================================
-# 30K V2 (PID 0x3211): FUN_00716f70 – research/exe-30k-flow.md, Abschnitt 7
+# 30K V2 (PID 0x3211)
 # =============================================================================
 B_REPORT_LEN = 0x3E           # [B] 62 Byte, HidD_SetOutputReport / HidD_GetInputReport
-B_TAG = 0x3C                  # [B] out[1], setzt der Helfer 0x4bdbe0 @0x4bdc6d
+B_TAG = 0x3C                  # [B] out[1]
 B_IN_REPORT_ID = 0x02         # [B] tmp[0] vor jedem GetInputReport
 B_MAX_DATA = 0x3A             # [B] 58 Byte Nutzdaten je Report
 B_POLLS = 10_000              # [B] höchstens 10000 Polls à 1 ms
-#: [B] Tabelle @0x8bdfe8: Opcode -> Nutzlänge der Antwort (Rest 0)
+#: [B] Opcode -> Nutzlänge der Antwort (Rest 0)
 B_REPLY_LEN = {0x01: 5, 0x02: 6, 0x03: 58, 0x06: 2, 0x0A: 1}
 B_KNOWN_OPS = frozenset(range(0x00, 0x0E)) | frozenset(range(0x50, 0x5C))   # [B] 26 Einträge
 OP_V2_FINISH = 0x0A           # [B] nach dem Neustart von 0x3220; Antwort nicht ausgewertet  [?] Bedeutung
-T_V2_AFTER_BRIDGE = 2.0       # [B] FUN_004c6d00 @0x4ced2e
-T_V2_AFTER_SUB_RESET = 6.0    # [B] @0x717e58
+T_V2_AFTER_BRIDGE = 2.0       # [B]
+T_V2_AFTER_SUB_RESET = 6.0    # [B]
 
 
 class TransportB(Protocol):
@@ -589,7 +584,7 @@ class TransportB(Protocol):
 
 @dataclass
 class HidSubV2:
-    """Zweites Gerät des 30K V2 (0x3220), Protokoll B (Helfer 0x4bdbe0).
+    """Zweites Gerät des 30K V2 (0x3220), Protokoll B.
 
     Out:  [0]=0x01 [1]=0x3C [2]=Opcode [3]=Parameter/Länge [4..61]=Daten
     In:   Polling per GET_REPORT (ID 2). [1] = Nutzbytes dieses Reports; die
@@ -599,7 +594,7 @@ class HidSubV2:
     sleep: Callable[[float], None] = time.sleep
 
     def command(self, op: int, param: int = 0, data: bytes = b"") -> bytes:
-        if op not in B_KNOWN_OPS:                                   # Tabellensuche @0x8bdfe8
+        if op not in B_KNOWN_OPS:
             raise Hid30kError(f"0x3220: Opcode 0x{op:02x} unbekannt")
         if len(data) > B_REPORT_LEN - 4:
             raise Hid30kError(f"0x3220: zu viele Daten ({len(data)} Byte)")
@@ -627,7 +622,7 @@ class HidSubV2:
                 break
         else:
             raise Hid30kError(f"0x3220 Kommando 0x{op:02x}: keine Antwort")
-        if first_id != B_IN_REPORT_ID or acc[0] != op:              # @0x4bddbc
+        if first_id != B_IN_REPORT_ID or acc[0] != op:
             raise Hid30kError(f"0x3220 Kommando 0x{op:02x}: unerwartete Antwort {bytes(acc[:2]).hex()}")
         if acc[1] != STATUS_OK:
             raise Hid30kStatusError(op, acc[1])
@@ -651,10 +646,10 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
                   sleep: Callable[[float], None] = time.sleep,
                   stage: Optional[Callable[[str, int, int], None]] = None,
                   progress: Optional[Callable[[str, float], None]] = None) -> dict:
-    """30K V2 nach FUN_00716f70 (Schritttabelle 7.3) plus Vorbereitung aus FUN_004c6d00.
+    """Vollständiges Update eines 30K V2.
 
     Wie die EXE: keine Wiederholungen, jeder Fehler bricht ab. Die Sprache in
-    der Konfiguration (Schritt 20) wird bewusst nicht angefasst.
+    der Konfiguration wird bewusst nicht angefasst.
     `stage(name, erledigt, gesamt)`: check, write, chip_restart, prepare, finish, restart.
     """
     def at(name: str, n: int = 0):
@@ -707,28 +702,28 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
     happ = Hid30k(h_app, sleep=sleep)
     try:
         try:
-            note(f"Headset-Version: {'.'.join(map(str, happ.version()[:4]))}")   # @0x4ceba8
+            note(f"Headset-Version: {'.'.join(map(str, happ.version()[:4]))}")
         except Hid30kError:
             pass
-        happ.command_ignore(OP_BRIDGE_ON)                                   # @0x4ced21
-        sleep(T_V2_AFTER_BRIDGE)                                            # @0x4ced2e
-        h_sub = _open_retry(opener, PID_30K_V2_SUB, sleep)                  # 7.3 #4
+        happ.command_ignore(OP_BRIDGE_ON)
+        sleep(T_V2_AFTER_BRIDGE)
+        h_sub = _open_retry(opener, PID_30K_V2_SUB, sleep)
         hs = HidSubV2(h_sub, sleep=sleep)
         try:
             try:
-                note(f"Version 0x3220: {'.'.join(map(str, hs.command(OP_VERSION)[:4]))}")  # @0x4cedb2
+                note(f"Version 0x3220: {'.'.join(map(str, hs.command(OP_VERSION)[:4]))}")
             except Hid30kError:
                 pass
             for s in sub:
                 at("chip_prepare")
-                hs.command(OP_BEGIN, 0x00)                                  # 7.3 #5
+                hs.command(OP_BEGIN, 0x00)
                 at("write", done)
                 running = 0
-                for i, chunk in enumerate(_chunks(s.data, B_MAX_DATA)):    # 7.3 #6
+                for i, chunk in enumerate(_chunks(s.data, B_MAX_DATA)):
                     reply = hs.command(OP_DATA, len(chunk), chunk)
                     dev_crc = int.from_bytes(reply[:2], "little")
                     crc = crc16_xmodem(chunk)
-                    if dev_crc != crc:                                      # 7.3 #6a
+                    if dev_crc != crc:
                         raise Hid30kError(f"{s.name}, Block {i}: Write CRC Check Fail "
                                           f"(Gerät 0x{dev_crc:04x}, erwartet 0x{crc:04x})")
                     running = crc16_xmodem(chunk, running)
@@ -737,20 +732,20 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
                         at("write", done)
                         if progress:
                             progress(f"{s.name}: Block {i + 1}", done / total)
-                hs.command(OP_TOTAL_CRC, 0x00, b"\x02" + struct.pack("<H", running))   # 7.3 #7
+                hs.command(OP_TOTAL_CRC, 0x00, b"\x02" + struct.pack("<H", running))
                 note(f"{s.name} übertragen, Gesamt-CRC 0x{running:04x} bestätigt", done / total)
             at("chip_restart", done)
-            hs.command(OP_COMMIT_RESET, 0x00)                               # 7.3 #8
+            hs.command(OP_COMMIT_RESET, 0x00)
         finally:
-            h_sub.close()                                                   # 7.3 #9
+            h_sub.close()
         sleep(T_V2_AFTER_SUB_RESET)
-        h_sub2 = _open_retry(opener, PID_30K_V2_SUB, sleep)                 # 7.3 #10
+        h_sub2 = _open_retry(opener, PID_30K_V2_SUB, sleep)
         try:
-            HidSubV2(h_sub2, sleep=sleep).command(OP_V2_FINISH, 0x00)       # 7.3 #11
+            HidSubV2(h_sub2, sleep=sleep).command(OP_V2_FINISH, 0x00)
         finally:
             h_sub2.close()
 
-        for s in plan.app_sections:                                         # 7.3 #12–16
+        for s in plan.app_sections:
             at("prepare", done)
             happ.command(OP_BEGIN, bytes((s.ident & 0xFF,)))
             at("write", done)
@@ -766,13 +761,13 @@ def run_update_v2(plan: UpdatePlan, opener: Callable[[int], object], *,
             note(f"{s.name} übertragen ({s.length} B)", done / total)
         at("restart", done)
         if any_type0:
-            happ.command(OP_COMMIT_RESET, b"\x00")                          # 7.3 #17
+            happ.command(OP_COMMIT_RESET, b"\x00")
     finally:
         h_app.close()
 
-    sleep(T_AFTER_APP_RESET)                                                # 7.3 #18
+    sleep(T_AFTER_APP_RESET)
     try:
-        h_new = _open_retry(opener, plan.model_pid, sleep)                  # 7.3 #19
+        h_new = _open_retry(opener, plan.model_pid, sleep)
     except Hid30kError as exc:
         raise TransferredUnconfirmed(
             f"Alle Module wurden übertragen, aber das Headset meldet sich danach nicht "
@@ -808,7 +803,7 @@ def run_prompts_v2(plan: UpdatePlan, opener: Callable[[int], Transport], *,
                    progress: Optional[Callable[[str, float], None]] = None) -> dict:
     """Nur die Sprachansagen (vp.bin) eines 30K V2 übertragen.
 
-    Teilstück von FUN_00716f70 (Schritte 13–16 für Sektion 1): `01 05 01`, `01 06 …`, `01 07`.
+    Teilstück des ganzen Updates (für Sektion 1): `01 05 01`, `01 06 …`, `01 07`.
     Haupt-Firmware und zweiter Chip (0x3220) werden nicht angesprochen. Wie in der EXE ohne
     Typ-0-Sektion folgt kein `01 08`. Kein Wiederholen; jeder Fehler bricht ab.
     Die EXE überträgt sonst immer alle drei Module. Am echten 30K V2 (4.5.2) am 2026-12-22 mit den

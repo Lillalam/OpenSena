@@ -6,6 +6,5 @@ dist/
 *.egg-info/
 .pytest_cache/
 *.part
-# Kopien von Senas Server-Index, nicht benötigt (Firmware.index bleibt: Testdaten)
-research/Revisions.index.*
-research/Software.index.*
+# Arbeitsnotizen, bleiben lokal
+research/

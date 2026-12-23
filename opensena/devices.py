@@ -222,9 +222,8 @@ _RAW_MODELS: tuple[tuple[int, int, str, str, str, bool], ...] = (
 )
 # END GENERATED MODEL TABLE
 
-#: Modelle, die NICHT in der INF stehen, sondern aus der EXE-Analyse stammen
-#: (research/exe-other-paths.md: HID-Erkennung @0x4c1030, Modell-Switch @0x775880,
-#: Update-Thread 0x722170 / 0x716f70). Der 30K läuft über HID (UsagePage 0xFF00)
+#: Modelle, die NICHT in der INF stehen, sondern durch Analyse des
+#: Windows-Programms ermittelt wurden. Der 30K läuft über HID (UsagePage 0xFF00)
 #: mit PID 0x3110; die INF-PID 0x3111 verwendet die EXE nirgends.
 #: Von Hand gepflegt – nicht vom Generator erzeugt.
 _EXE_MODELS: tuple[tuple[int, int, str, str, str, bool], ...] = (

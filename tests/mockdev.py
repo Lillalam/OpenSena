@@ -32,7 +32,7 @@ Werte in :class:`MockConfig` (Abschnitt 2).  Jede Zeile ist markiert:
 * ``[BlueZ]``  BlueZ 5.50 ``tools/csr.h``, ``csr.c``, ``csr_usb.c``,
   ``bccmd.c`` bzw. BlueZ 4.101 ``tools/dfutool.c``; nur als
   Protokollbeschreibung gelesen, kein Code übernommen
-* ``[RE]``     ``research/*.md`` (Rekonstruktion von csrbc.sys/DFUEngine.dll/INF)
+* ``[RE]``     durch Analyse des Windows-Programms und seiner Treiber ermittelt
 * ``[Annahme]`` nicht belegt – gegen Rekonstruktion bzw. Gerät prüfen
 
 Benutzung (Kurzfassung)
@@ -62,7 +62,7 @@ Grenzen
 -------
 * Das Objekt ist Gerät *und* Handle zugleich: nach ``reopen()``/``open()``
   funktioniert auch eine alte Referenz wieder (echte Handles bleiben tot).
-* Der HID-Weg (laut ``research/exe-30k-flow.md`` der tatsächliche
+* Der HID-Weg (der tatsächliche
   Update-Weg des 30K: App-HID 0x3110, nach ``01 50`` zusätzlich das zweite
   HID-Gerät 0x3120) ist separat als :class:`MockHid30k` simuliert
   (Schnittstelle wie :class:`opensena.hidraw.HidrawDevice`, Abschnitt 10;
@@ -103,7 +103,7 @@ __all__ = [
     # Simulator
     "PsStoreSim", "Fault", "FaultContext", "TransferRecord", "MockCsrDevice", "MockDeviceInfo",
     "MockUsbBus",
-    # HID-Weg (30K laut research/exe-30k-flow.md)
+    # HID-Weg (30K)
     "HidOp", "MockHidConfig", "HidFault", "HidRecord", "HidSection", "MockHidrawInfo", "MockHidHandle",
     "MockHid30k", "make_hid_test_image", "crc16_xmodem", "hid_version_cmp", "HID_APP", "HID_SUB", "HID_BL",
 ]
@@ -261,7 +261,7 @@ class DfuStatus(enum.IntEnum):
     ERR_STALLEDPKT = 0x0F    # Gerät hat einen unerwarteten Request gestallt
 
 
-# --- HCI über USB [BlueZ csr_usb.c, RE csrbc-sys.md §5] ---------------------
+# --- HCI über USB [BlueZ csr_usb.c] ---------------------
 HCI_REQTYPE_COMMAND = 0x20        # Class | Device | Host→Gerät; bRequest/wValue/wIndex = 0
 HCI_REQ_COMMAND = 0x00
 HCI_OGF_VENDOR = 0x3F
@@ -398,8 +398,7 @@ DFU = "dfu"
 # ===========================================================================
 
 def _default_factory_ps() -> dict[int, list[int]]:
-    """Beispiel-PS-Inhalt (Factory-Store).  Keys aus research/exe-settings.md
-    bzw. research/prior-art.md, Werte sind PLATZHALTER [Annahme]."""
+    """Beispiel-PS-Inhalt (Factory-Store).  Werte sind PLATZHALTER [Annahme]."""
     name = b"SENA 30K".ljust(16, b"\0")
     return {
         0x0001: [0x0030, 0x0C01, 0x005B, 0x0002],   # PSKEY_BDADDR, 8 B, Layout opak
@@ -2912,7 +2911,7 @@ class MockUsbBus:
 
 
 # ===========================================================================
-# 10. HID-WEG DES 30K  (research/exe-30k-flow.md §2–§6, Update-Thread FUN_00722170)
+# 10. HID-WEG DES 30K
 # ===========================================================================
 #
 # Beobachtet [RE]: Output-Report 1023 Byte inkl. Report-ID 0x01
@@ -2920,7 +2919,7 @@ class MockUsbBus:
 # Input-Report 67 Byte; Host setzt in[2]=0xFF vor, liest solange in[2]==1
 # (busy), Erfolg ⇔ in[2]==0; Daten ab in[3].
 #
-# Belegter Ablauf (§4, Schritte 1–23), so wie ihn der Simulator erwartet:
+# Belegter Ablauf, so wie ihn der Simulator erwartet:
 #   App 0x3110:  01 50                → zweites HID-Gerät 0x3120 erscheint
 #   Sub 0x3120:  01 01 (Version in[3..7]), 01 05 00,
 #                Sektion 2 in 58-B-Blöcken 01 06 len_be16 data;
@@ -2934,7 +2933,7 @@ class MockUsbBus:
 #                01 08 00 wenn eine Sektion Typ 0 war (App-Neustart, Host wartet 65 s)
 #   neue App:    01 59 <lang>, 01 01
 # Was das zweite Gerät 0x3120 ist (Bootloader eines zweiten Chips, Mesh-Modul …),
-# ist offen (§9).  Im Simulator heißt der Kanal "sub" (früher "bl").
+# ist offen.  Im Simulator heißt der Kanal "sub" (früher "bl").
 
 HID_REPORT_ID = 0x01              # [RE] erstes Byte aller Output-Reports
 HID_OUTPUT_REPORT_LEN = 1023      # [RE] WriteFile(…, 0x3FF)
@@ -2948,11 +2947,11 @@ HID_BLOCK_HEADER = 4              # Report-ID, Opcode, len_hi, len_lo
 HID_APP = "app"                   # App-HID 0x3110 (H_app)
 HID_SUB = "sub"                   # zweites HID-Gerät 0x3120 (H_sub)
 HID_BL = HID_SUB                  # alter Name (Kompatibilität)
-HID_CRC_MIN_VERSION = (1, 0, 2, 1)  # [RE] @0x722f36: ab dieser Sub-Version 0x5A/0x5B
+HID_CRC_MIN_VERSION = (1, 0, 2, 1)  # [RE] ab dieser Sub-Version 0x5A/0x5B
 
 
 class HidOp(enum.IntEnum):
-    """Opcodes (Byte [1] des Output-Reports) [RE] §6."""
+    """Opcodes (Byte [1] des Output-Reports) [RE]."""
     VERSION = 0x01        # Antwort: 5 Versionsbytes ab in[3]
     START_IMAGE = 0x05    # 01 05 <id>: Sektion beginnen (Sub: id 0, App: sec.ident)
     BLOCK = 0x06          # 01 06 len_hi len_lo Daten (Sub ≤ 58, App ≤ 1019 Byte)
@@ -2974,7 +2973,7 @@ MOCK_HID_TAG = b"MOCKHID"
 
 def crc16_xmodem(data: bytes, crc: int = 0) -> int:
     """CRC-16/XMODEM (Poly 0x1021, Init 0, ohne Reflexion/Final-XOR) [RE]
-    Tabelle @0x86c010 ``0000 1021 2042 3063``.  Eigene Umsetzung (nicht aus
+    Tabelle ``0000 1021 2042 3063``.  Eigene Umsetzung (nicht aus
     opensena), damit der Simulator den Host unabhängig prüft."""
     for byte in data:
         crc ^= byte << 8
@@ -2985,7 +2984,7 @@ def crc16_xmodem(data: bytes, crc: int = 0) -> int:
 
 
 def hid_version_cmp(v: Iterable[int], ref: Iterable[int]) -> int:
-    """Versionsvergleich FUN_007571a0 mode 0 [RE] §5: (Major, Minor) zuerst,
+    """Versionsvergleich [RE]: (Major, Minor) zuerst,
     dann Art (Wert 1 sortiert unter allen anderen), dann Build → -1/0/+1."""
     a, b, c, d = (list(v) + [0, 0, 0, 0])[:4]
     e, f, g, h = (list(ref) + [0, 0, 0, 0])[:4]
@@ -3036,15 +3035,15 @@ class MockHidConfig:
     """Anpassbare Werte des HID-Simulators (Markierung wie bei MockConfig).
 
     Die Namen ``bootloader_*``/``*_bl`` sind historisch; gemeint ist das zweite
-    HID-Gerät 0x3120 (Kanal ``"sub"``), dessen Rolle offen ist (§9)."""
+    HID-Gerät 0x3120 (Kanal ``"sub"``), dessen Rolle offen ist."""
     vendor_id: int = 0x092B
     app_product_id: int = 0x3110            # [RE] HID-PID "30K"
     bootloader_product_id: int = 0x3120     # [RE] zweites HID-Gerät nach 01 50
     name_app: str = "Sena 30K (Mock HID)"
     name_bootloader: str = "Sena 30K second device (Mock HID)"
     report_id: int = HID_REPORT_ID
-    input_report_id: int = 0x01             # [Annahme] Report-ID der Input-Reports (§9 offen)
-    echo_opcode: bool = True                # [Annahme] in[1] = Opcode des Kommandos (§9 offen)
+    input_report_id: int = 0x01             # [Annahme] Report-ID der Input-Reports (offen)
+    echo_opcode: bool = True                # [Annahme] in[1] = Opcode des Kommandos (offen)
     output_report_len: int = HID_OUTPUT_REPORT_LEN
     input_report_len: int = HID_INPUT_REPORT_LEN
     strict_report_len: bool = False         # True: andere Write-Länge → OSError(EINVAL), sonst Warnung
@@ -3056,10 +3055,10 @@ class MockHidConfig:
     unknown_opcode_status: int = 0x02       # [Annahme]
     crc_error_status: int = 0x02            # [Annahme] Antwort auf falsche 0x5A/0x5B-CRC
     #: None: Sub-Gerät prüft 0x5A/0x5B genau dann, wenn seine Version ≥ 1.0.2.1
-    #: ist (spiegelt die Host-Entscheidung @0x722f36) [Annahme]; True/False erzwingt.
+    #: ist [Annahme]; True/False erzwingt.
     sub_block_crc: bool | None = None
     #: Byte-Reihenfolge der CRC in 0x5A/0x5B: "le" (so sendet die EXE [RE]),
-    #: "be" oder "both" – was das Gerät erwartet, ist offen (§9).
+    #: "be" oder "both" – was das Gerät erwartet, ist offen.
     crc_byte_order: str = "le"
     #: [Annahme] CRC-Modus: 0x07 nur nach erfolgreichem 0x5B (sonst Fehlerstatus)
     require_total_crc: bool = True

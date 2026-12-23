@@ -12,9 +12,7 @@ beide Richtungen. Es schreibt/liest WAV über das Standardmodul :mod:`wave`.
 Warum eigene ADPCM-Implementierung: ``audioop`` wurde in Python 3.13 aus der
 Standardbibliothek entfernt (das Zielsystem läuft auf 3.14). Der hier
 implementierte Dialekt deckt sich byteweise mit dem ADK-Werkzeug
-``voice_prompt_tool.exe`` – siehe ``research/prompts-fs.md`` Abschnitt 4.
-
-Belegstand und Formatquellen: ``research/prompts-fs.md`` (Abschnitte 3 und 4).
+``voice_prompt_tool.exe``.
 
 Reine Standardbibliothek. Keine Netz-/Geräte-/Paketzugriffe.
 """
@@ -28,7 +26,6 @@ from dataclasses import dataclass
 
 # ---------------------------------------------------------------------------
 # Format-Konstanten (zentrale, an echter Sena-Firmware prüfbare Annahmen).
-# Siehe research/prompts-fs.md Abschnitt 7.
 # ---------------------------------------------------------------------------
 
 IDX_SIZE = 12               # Länge eines .idx-Kopfes in Byte (SIZE_PROMPT_DATA)
@@ -275,8 +272,7 @@ def decode_to_samples(payload: bytes, header: PromptHeader) -> list[int]:
         return samples
     if header.codec == CODEC_SBC:
         raise NotImplementedError(
-            "SBC-Dekodierung ist nicht implementiert (keine Testvektoren; "
-            "siehe research/prompts-fs.md Abschnitt 4)."
+            "SBC-Dekodierung ist nicht implementiert (keine Testvektoren)."
         )
     if header.codec in (CODEC_MP3, CODEC_AAC):
         raise NotImplementedError(

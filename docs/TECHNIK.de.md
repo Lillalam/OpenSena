@@ -7,7 +7,6 @@ Unterstützt wird das **Sena 30K** (USB `092b:3110`) und das **Sena 30K V2**
 (`092b:3211`, Firmware 4.5.x). Beim Update meldet sich zusätzlich ein zweiter Chip
 (`092b:3120` bzw. `092b:3220`). Weitere Sena-Modelle kennt das Programm aus der
 Treiber-INF der Windows-App, kann sie aber nur erkennen.
-Forschungsnotizen und Stand: [`research/STATUS.md`](../research/STATUS.md).
 
 ## Voraussetzungen
 
