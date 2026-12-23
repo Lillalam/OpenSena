@@ -1,7 +1,7 @@
 """Schlanke ctypes-Bindung an die systemweite libusb-1.0.
 
 Nur Python-Standardbibliothek + ``libusb-1.0.so.0`` (Arch/CachyOS: Paket
-``libusb``).  Die Bindung deckt genau das ab, was opensena braucht:
+``libusb``).  Die Bindung deckt genau das ab, was dmsena braucht:
 
 * :class:`Context` – libusb-Kontext (Kontextmanager), Geräteliste, Suche,
   Warten auf (Re-)Enumeration (z. B. nach einem DFU-Reset).
@@ -21,7 +21,7 @@ unbegrenzt).  Timeouts der Warte-Funktionen sind Sekunden (``float``).
 
 Beispiel (rein lesend)::
 
-    from opensena import usbcore
+    from dmsena import usbcore
     with usbcore.Context() as ctx:
         for dev in ctx.devices():
             print(dev)
@@ -495,7 +495,7 @@ _lib_lock = threading.Lock()
 
 def _candidate_library_paths() -> list[str]:
     paths: list[str] = []
-    env = os.environ.get("OPENSENA_LIBUSB")
+    env = os.environ.get("DMSENA_LIBUSB")
     if env:
         paths.append(env)
     found = ctypes.util.find_library("usb-1.0")
@@ -579,7 +579,7 @@ def _setup_prototypes(lib: ctypes.CDLL) -> None:
 def get_lib() -> ctypes.CDLL:
     """Lädt libusb-1.0 (einmalig) und gibt das ``ctypes.CDLL`` zurück.
 
-    Der Pfad kann mit der Umgebungsvariable ``OPENSENA_LIBUSB`` erzwungen werden.
+    Der Pfad kann mit der Umgebungsvariable ``DMSENA_LIBUSB`` erzwungen werden.
     Wirft :class:`LibUSBUnavailable`, wenn keine passende Bibliothek gefunden
     wird.
     """

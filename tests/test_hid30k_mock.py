@@ -1,7 +1,7 @@
 """hid30k.run_update gegen den Simulator MockHid30k (belegter 30K-Ablauf).
 
 Der Host-Code
-(opensena/hid30k.py) und der Simulator (tests/mockdev.py) sind unabhängig
+(dmsena/hid30k.py) und der Simulator (tests/mockdev.py) sind unabhängig
 voneinander geschrieben: eigene CRC-16/XMODEM, eigener Versionsvergleich.
 Kein echtes Gerät, keine Downloads; die Zeit läuft über eine VirtualClock,
 die als ``sleep`` an run_update geht (65 s Wartezeit kosten nichts).
@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-from opensena import hid30k as h  # noqa: E402
+from dmsena import hid30k as h  # noqa: E402
 from mockdev import HID_APP, HID_SUB, HidOp, MockHid30k, VirtualClock  # noqa: E402
 
 APP0, APP1, SUB = 5000, 2500, 300          # → 5 + 3 App-Blöcke à ≤1019 B, 6 Sub-Blöcke à ≤58 B

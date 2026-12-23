@@ -1,22 +1,22 @@
-OpenSena für Windows / OpenSena for Windows
+Device Manager for Sena für Windows / Device Manager for Sena for Windows
 =============================================
 
 DEUTSCH
-- Ordner entpacken und "OpenSena.exe" starten. Keine Installation nötig.
+- Ordner entpacken und "Device Manager for Sena.exe" starten. Keine Installation nötig.
 - Das Programm ist NICHT signiert. Windows SmartScreen warnt deshalb beim ersten
   Start: "Weitere Informationen" -> "Trotzdem ausführen".
 - Für MP3/OGG/FLAC als Ansage: ffmpeg installieren (z. B. "winget install ffmpeg").
   Ohne ffmpeg gehen nur WAV-Dateien.
-- Firmware-Ablage: %LOCALAPPDATA%\opensena\cache
+- Firmware-Ablage: %LOCALAPPDATA%\device-manager-for-sena\cache
 - Das Aufspielen auf das Headset ist gesperrt (noch nicht getestet).
 - Inoffiziell, keine Verbindung zu Sena Technologies.
 
 ENGLISH
-- Unzip the folder and start "OpenSena.exe". No installation needed.
+- Unzip the folder and start "Device Manager for Sena.exe". No installation needed.
 - The program is NOT signed. Windows SmartScreen warns on first start:
   "More info" -> "Run anyway".
 - For MP3/OGG/FLAC prompts install ffmpeg (e.g. "winget install ffmpeg").
   Without ffmpeg only WAV files can be used.
-- Firmware cache: %LOCALAPPDATA%\opensena\cache
+- Firmware cache: %LOCALAPPDATA%\device-manager-for-sena\cache
 - Installing firmware on the headset is disabled (not tested yet).
 - Unofficial, not affiliated with Sena Technologies.

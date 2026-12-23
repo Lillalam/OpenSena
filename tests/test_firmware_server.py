@@ -1,4 +1,4 @@
-"""Tests für opensena/firmware_server.py – Index-Parser und Versionsvergleich.
+"""Tests für dmsena/firmware_server.py – Index-Parser und Versionsvergleich.
 
 Offline: nutzt nachgebaute Index-Texte. Kein Netz, kein Download.
 """
@@ -10,7 +10,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from opensena import firmware_server as fs
+from dmsena import firmware_server as fs
 
 SAMPLE = """SENA
 33iV2:v4.1:33i-v4.1-build0.img

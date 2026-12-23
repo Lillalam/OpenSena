@@ -1,17 +1,17 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="opensena/data/opensena-dark.svg">
-    <img src="opensena/data/opensena.svg" width="112" alt="OpenSena">
+    <source media="(prefers-color-scheme: dark)" srcset="dmsena/data/device-manager-for-sena-dark.svg">
+    <img src="dmsena/data/device-manager-for-sena.svg" width="112" alt="Device Manager for Sena">
   </picture>
 </p>
 
-# OpenSena – Sena Device Manager for Linux (unofficial)
+# Device Manager for Sena – Linux app for the Sena 30K (unofficial)
 
 **Your own voice prompts for the Sena 30K – and finally a Sena Device Manager for Linux.**
 
 - 🎙️ **Custom voice prompts:** replace the headset's spoken announcements with any sound you like –
   your own voice, a sound effect, a different language.
-- 🐧 **Made for Linux:** Sena's own Device Manager only exists for Windows and macOS. OpenSena is a
+- 🐧 **Made for Linux:** Sena's own Device Manager only exists for Windows and macOS. This is a
   native Linux app (AppImage) – and runs on **Windows and macOS** too.
 - ⬇️ **Latest firmware straight from Sena**, checked before use.
 
@@ -20,7 +20,7 @@ motorcycle intercom, for Arch, CachyOS, Ubuntu, Debian, Fedora, Mint and others.
 
 Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 
-![OpenSena – voice prompts](docs/screenshots/prompts-en.png)
+![Device Manager for Sena – voice prompts](docs/screenshots/prompts-en.png)
 
 | Start | Firmware |
 |---|---|
@@ -31,7 +31,7 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 > versions have not been tested on real computers yet. Please [report problems](../../issues) – that helps a lot.
 
 > [!IMPORTANT]
-> OpenSena is an **unofficial** project, not made by or affiliated with Sena Technologies.
+> Device Manager for Sena is an **unofficial** project, not made by or affiliated with Sena Technologies.
 > **Installing voice prompts on the headset works on Linux with the Sena 30K V2** – at your own risk, so
 > far tested on one headset. If the transfer is interrupted, prompts may be missing until you repeat it.
 > The main firmware is never written; use Sena's own app for firmware updates.
@@ -85,9 +85,9 @@ Up to beta 3 the app was called "SDM Linux", so those files still start with `SD
 
 | System | File | How to start |
 |---|---|---|
-| **Linux** (x86_64, distributions from 2022 on) | `OpenSena-…-x86_64.AppImage` | make executable, double-click |
-| **Windows** 10/11 (64-bit) | `OpenSena-…-windows-x64.zip` | unzip, start `OpenSena.exe` |
-| **macOS** (Apple silicon, M1 and newer) | `OpenSena-…-macos-arm64.dmg` | open, drag the app to *Applications* |
+| **Linux** (x86_64, distributions from 2022 on) | `Device-Manager-for-Sena-…-x86_64.AppImage` | make executable, double-click |
+| **Windows** 10/11 (64-bit) | `Device-Manager-for-Sena-…-windows-x64.zip` | unzip, start `Device Manager for Sena.exe` |
+| **macOS** (Apple silicon, M1 and newer) | `Device-Manager-for-Sena-…-macos-arm64.dmg` | open, drag the app to *Applications* |
 
 For MP3/OGG/FLAC you need **ffmpeg** (Linux: package manager, Windows: `winget install ffmpeg`,
 macOS: `brew install ffmpeg`). Without it, WAV files work.
@@ -95,15 +95,15 @@ macOS: `brew install ffmpeg`). Without it, WAV files work.
 ### Linux
 
 ```bash
-chmod +x OpenSena-*-x86_64.AppImage
-./OpenSena-*-x86_64.AppImage
+chmod +x Device-Manager-for-Sena-*-x86_64.AppImage
+./Device-Manager-for-Sena-*-x86_64.AppImage
 ```
 Or right-click → *Properties* → *Allow executing as program*. On the **About** page,
 *Add to application menu* creates a menu entry. Needs glibc 2.34 or newer (Ubuntu 22.04,
 Debian 12, Fedora 36, Linux Mint 21, Arch/Manjaro/CachyOS, openSUSE Tumbleweed, …).
 
 To talk to a connected headset, the app asks once for your password to install a small USB access
-rule (`/etc/udev/rules.d/60-opensena.rules`) – button **Allow access …** on the start page.
+rule (`/etc/udev/rules.d/60-device-manager-for-sena.rules`) – button **Allow access …** on the start page.
 
 <details>
 <summary>The AppImage does not start?</summary>
@@ -115,7 +115,7 @@ rule (`/etc/udev/rules.d/60-opensena.rules`) – button **Allow access …** on 
 
 ### Windows
 
-Unzip and start **`OpenSena.exe`** – no installation needed.
+Unzip and start **`Device Manager for Sena.exe`** – no installation needed.
 
 > [!NOTE]
 > The program is **not signed**. Windows SmartScreen warns the first time:
@@ -123,7 +123,7 @@ Unzip and start **`OpenSena.exe`** – no installation needed.
 
 ### macOS
 
-Open the `.dmg` and drag **OpenSena** to *Applications*.
+Open the `.dmg` and drag **Device Manager for Sena** to *Applications*.
 
 > [!NOTE]
 > The app is **not notarized by Apple**. macOS blocks it on first start: open
@@ -145,12 +145,12 @@ page). It only asks GitHub for the newest version; nothing is installed without 
 The Linux AppImage also contains the command-line tool:
 
 ```bash
-./OpenSena-*-x86_64.AppImage --help
-./OpenSena-*-x86_64.AppImage update --check --model 30KV2      # newest version on Sena's server
-./OpenSena-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang EN
-./OpenSena-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img prompts/ --lang EN
+./Device-Manager-for-Sena-*-x86_64.AppImage --help
+./Device-Manager-for-Sena-*-x86_64.AppImage update --check --model 30KV2      # newest version on Sena's server
+./Device-Manager-for-Sena-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang EN
+./Device-Manager-for-Sena-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img prompts/ --lang EN
 #   … edit prompts/EN/*.wav …
-./OpenSena-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img prompts/ my-firmware.img --trim
+./Device-Manager-for-Sena-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img prompts/ my-firmware.img --trim
 ```
 
 Details (in German): [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
@@ -158,9 +158,9 @@ Details (in German): [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
 ## Building from source
 
 ```bash
-git clone https://github.com/Lillalam/OpenSena.git && cd OpenSena
+git clone https://github.com/Lillalam/device-manager-for-sena-linux.git && cd device-manager-for-sena-linux
 python3 -m venv .venv && .venv/bin/pip install PySide6-Essentials==6.12.1
-.venv/bin/python -m opensena gui                       # start the app
+.venv/bin/python -m dmsena gui                       # start the app
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests
 python3 tools/i18n_check.py                             # translations complete?
 ```
@@ -177,7 +177,7 @@ The AppImage script downloads pinned, checksum-verified versions of Python
 ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)),
 [appimagetool](https://github.com/AppImage/appimagetool) and the AppImage runtime.
 
-Translations live in [`opensena/locale_de.py`](opensena/locale_de.py) (English source text →
+Translations live in [`dmsena/locale_de.py`](dmsena/locale_de.py) (English source text →
 German). New languages are welcome.
 
 ## Related projects
@@ -194,7 +194,7 @@ German). New languages are welcome.
 
 ## Legal
 
-OpenSena is an independent project and is not affiliated with, endorsed or supported by
+Device Manager for Sena is an independent project and is not affiliated with, endorsed or supported by
 Sena Technologies. "Sena" and "30K" are trademarks of their respective owners.
 Sena firmware is copyrighted and is **not** included: the app downloads it from Sena's servers
 for your own device. Do not redistribute firmware files, modified or not.

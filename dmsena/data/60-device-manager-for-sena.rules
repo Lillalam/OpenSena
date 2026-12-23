@@ -1,7 +1,7 @@
-# udev-Regeln für opensena (inoffizieller Sena Device Manager für Linux)
+# udev-Regeln für dmsena (inoffizieller Sena Device Manager für Linux)
 #
 # Installation (einmalig, als root):
-#   sudo install -m 0644 udev/60-opensena.rules /etc/udev/rules.d/
+#   sudo install -m 0644 udev/60-device-manager-for-sena.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload-rules && sudo udevadm trigger
 # Danach das Headset ab- und wieder anstecken.
 #
@@ -9,7 +9,7 @@
 # logind) Lese-/Schreibzugriff auf die Gerätedatei – ohne root, ohne Gruppe.
 # Die Datei muss vor 73-seat-late.rules einsortiert werden (daher "60-").
 
-ACTION=="remove", GOTO="opensena_end"
+ACTION=="remove", GOTO="dmsena_end"
 
 # --- Sena Technologies (VID 092b): alle Modelle, Normal- und DFU-Modus -------
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="092b", TAG+="uaccess"
@@ -23,7 +23,7 @@ SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="092b", TAG+="uaccess"
 
 # --- btusb -------------------------------------------------------------------
 # Meldet sich ein Sena-Gerät mit Bluetooth-Interfaces (Klasse e0/01/01), bindet
-# der Kernel automatisch btusb daran (es erscheint z. B. als hci1). opensena
+# der Kernel automatisch btusb daran (es erscheint z. B. als hci1). dmsena
 # löst den Treiber bei Bedarf selbst (libusb detach) und bindet ihn danach
 # wieder an – dafür reicht die uaccess-Regel oben.
 #
@@ -35,4 +35,4 @@ SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="092b", TAG+="uaccess"
 #
 #ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", DRIVER=="btusb", ATTRS{idVendor}=="092b", RUN+="/bin/sh -c 'echo -n %k > /sys/bus/usb/drivers/btusb/unbind'"
 
-LABEL="opensena_end"
+LABEL="dmsena_end"

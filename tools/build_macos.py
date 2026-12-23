@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Baut ``dist/OpenSena-<version>-macos-<arch>.dmg`` mit ``OpenSena.app`` (PyInstaller).
+"""Baut ``dist/Device-Manager-for-Sena-<version>-macos-<arch>.dmg`` mit ``Device Manager for Sena.app`` (PyInstaller).
 
 Läuft nur auf einem Mac (GitHub Actions: macos-latest = Apple Silicon). Voraussetzungen:
 
@@ -24,8 +24,8 @@ from build_windows import ROOT, copy_licenses, log, sha256, version  # noqa: E40
 
 BUILD = os.path.join(ROOT, "build", "macos")
 DIST = os.path.join(ROOT, "dist")
-APP = "OpenSena"
-BUNDLE_ID = "io.github.lillalam.opensena"
+APP = "Device Manager for Sena"
+BUNDLE_ID = "io.github.lillalam.device-manager-for-sena"
 
 #: ICNS-Typen mit PNG-Inhalt: (Typ, Kantenlänge in Pixeln)
 ICNS_TYPES = (("icp4", 16), ("icp5", 32), ("icp6", 64), ("ic07", 128), ("ic08", 256),
@@ -70,18 +70,18 @@ def build() -> str:
     arch = platform.machine() or "arm64"
     shutil.rmtree(BUILD, ignore_errors=True)
     os.makedirs(BUILD)
-    icns = os.path.join(BUILD, "opensena.icns")
+    icns = os.path.join(BUILD, "device-manager-for-sena.icns")
     log("Symbol (ICNS)")
-    make_icns(os.path.join(ROOT, "opensena", "data", "opensena.svg"), icns)
+    make_icns(os.path.join(ROOT, "dmsena", "data", "device-manager-for-sena.svg"), icns)
     log("PyInstaller")
     sep = os.pathsep
     args = [
-        os.path.join(ROOT, "packaging", "opensena_gui.py"),
+        os.path.join(ROOT, "packaging", "dmsena_gui.py"),
         "--name", APP, "--windowed", "--noconfirm", "--clean", "--icon", icns,
         "--osx-bundle-identifier", BUNDLE_ID,
-        "--paths", ROOT, "--collect-submodules", "opensena",
-        "--add-data", f"{os.path.join(ROOT, 'opensena', 'data')}{sep}opensena/data",
-        "--add-data", f"{os.path.join(ROOT, 'opensena', 'webgui_page.html')}{sep}opensena",
+        "--paths", ROOT, "--collect-submodules", "dmsena",
+        "--add-data", f"{os.path.join(ROOT, 'dmsena', 'data')}{sep}dmsena/data",
+        "--add-data", f"{os.path.join(ROOT, 'dmsena', 'webgui_page.html')}{sep}dmsena",
         "--exclude-module", "tkinter", "--exclude-module", "unittest",
         "--distpath", os.path.join(BUILD, "dist"), "--workpath", os.path.join(BUILD, "work"),
         "--specpath", BUILD,
@@ -95,7 +95,7 @@ def build() -> str:
     info.update({
         "CFBundleDisplayName": APP, "CFBundleName": APP,
         "CFBundleShortVersionString": apple_version(ver), "CFBundleVersion": apple_version(ver),
-        "OpenSenaVersion": ver,
+        "DMSenaVersion": ver,
         "NSHighResolutionCapable": True, "LSApplicationCategoryType": "public.app-category.utilities",
         "NSHumanReadableCopyright": "MIT License · unofficial, not affiliated with Sena Technologies",
     })
@@ -107,7 +107,7 @@ def build() -> str:
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     log("Selbsttest der App")
     result = os.path.join(tempfile.mkdtemp(), "selftest.txt")
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", OPENSENA_SELFTEST_OUT=result)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", DMSENA_SELFTEST_OUT=result)
     exe = os.path.join(app, "Contents", "MacOS", APP)
     code = subprocess.run([exe, "--selftest"], env=env, timeout=180).returncode
     line = open(result, encoding="utf-8").read().strip() if os.path.exists(result) else "(kein Ergebnis)"
@@ -124,7 +124,7 @@ def build() -> str:
         shutil.copyfile(os.path.join(ROOT, src), os.path.join(stage, dst))
     copy_licenses(stage)
     os.makedirs(DIST, exist_ok=True)
-    out = os.path.join(DIST, f"OpenSena-{ver}-macos-{arch}.dmg")
+    out = os.path.join(DIST, f"Device-Manager-for-Sena-{ver}-macos-{arch}.dmg")
     if os.path.exists(out):
         os.unlink(out)
     subprocess.run(["hdiutil", "create", "-volname", APP, "-srcfolder", stage, "-ov",

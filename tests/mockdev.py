@@ -1,10 +1,10 @@
-"""Simuliertes Sena 30K (CSR BlueCore) am USB – Testdoppel für opensena.
+"""Simuliertes Sena 30K (CSR BlueCore) am USB – Testdoppel für dmsena.
 
 Zweck
 -----
 Ein Fehlflash kann das Headset zerstören, und während der Entwicklung ist
 kein Gerät angeschlossen.  :class:`MockCsrDevice` verhält sich deshalb wie
-ein geöffnetes :class:`opensena.usbcore.DeviceHandle` (gleiche
+ein geöffnetes :class:`dmsena.usbcore.DeviceHandle` (gleiche
 Methodennamen, Parameter, Rückgabewerte und Fehlerklassen), hinter dem ein
 simuliertes CSR-BlueCore-Gerät steckt:
 
@@ -19,7 +19,7 @@ simuliertes CSR-BlueCore-Gerät steckt:
 * **Protokoll** aller Transfers und Verwaltungsaufrufe (:attr:`MockCsrDevice.log`).
 * **Fehlerinjektion** (:class:`Fault`): DFU-Status bei Block N, Timeouts,
   STALLs, unerwartetes Trennen, BCCMD-Statuscodes, verlorene Antworten …
-* :class:`MockUsbBus` ersetzt :class:`opensena.usbcore.Context`
+* :class:`MockUsbBus` ersetzt :class:`dmsena.usbcore.Context`
   (``find``/``find_one``/``open_device``/``wait_for_device``/
   ``wait_for_device_gone``) für Re-Enumerationen nach Reset/DETACH.
 
@@ -65,7 +65,7 @@ Grenzen
 * Der HID-Weg (der tatsächliche
   Update-Weg des 30K: App-HID 0x3110, nach ``01 50`` zusätzlich das zweite
   HID-Gerät 0x3120) ist separat als :class:`MockHid30k` simuliert
-  (Schnittstelle wie :class:`opensena.hidraw.HidrawDevice`, Abschnitt 10;
+  (Schnittstelle wie :class:`dmsena.hidraw.HidrawDevice`, Abschnitt 10;
   ``sim.open`` passt direkt als ``opener`` für ``hid30k.run_update``).
 * Isochrone Transfers (SCO) werden nicht simuliert.
 """
@@ -554,18 +554,18 @@ class MockConfig:
 # ===========================================================================
 
 def _import_usbcore():
-    """opensena.usbcore importieren (lädt libusb erst bei Bedarf)."""
+    """dmsena.usbcore importieren (lädt libusb erst bei Bedarf)."""
     try:
-        from opensena import usbcore as mod  # type: ignore[import-not-found]
+        from dmsena import usbcore as mod  # type: ignore[import-not-found]
         return mod
     except Exception:
         pass
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    if os.path.isfile(os.path.join(root, "opensena", "usbcore.py")):
+    if os.path.isfile(os.path.join(root, "dmsena", "usbcore.py")):
         if root not in sys.path:
             sys.path.insert(0, root)
         try:
-            from opensena import usbcore as mod  # type: ignore[import-not-found]
+            from dmsena import usbcore as mod  # type: ignore[import-not-found]
             return mod
         except Exception:
             return None
@@ -625,7 +625,7 @@ if _usbcore is not None:
     USBTimeoutError = _usbcore.USBTimeoutError
     USBPipeError = _usbcore.USBPipeError
     DeviceWaitTimeout = _usbcore.DeviceWaitTimeout
-else:  # pragma: no cover - nur ohne opensena
+else:  # pragma: no cover - nur ohne dmsena
     USBError = _FallbackUSBError
     USBIOError = _FallbackIOError
     USBInvalidParamError = _FallbackInvalidParamError
@@ -1127,7 +1127,7 @@ class _SimpleDeviceDescriptor:
 
 class MockDeviceInfo:
     """Momentaufnahme einer Enumeration – verhält sich wie
-    :class:`opensena.usbcore.Device` (unoffenes Gerät)."""
+    :class:`dmsena.usbcore.Device` (unoffenes Gerät)."""
 
     def __init__(self, dev: "MockCsrDevice"):
         self._dev = dev
@@ -1230,7 +1230,7 @@ class _VarHandler:
 
 class MockCsrDevice:
     """Simuliertes CSR-BlueCore-Gerät mit der Schnittstelle von
-    :class:`opensena.usbcore.DeviceHandle`.
+    :class:`dmsena.usbcore.DeviceHandle`.
 
     Wichtige Attribute (lesbar und in Tests auch setzbar):
 
@@ -2843,7 +2843,7 @@ def _varid_name(varid: int) -> str:
 # ===========================================================================
 
 class MockUsbBus:
-    """Minimaler Ersatz für :class:`opensena.usbcore.Context` mit simulierten
+    """Minimaler Ersatz für :class:`dmsena.usbcore.Context` mit simulierten
     Geräten.  Warten benutzt die Uhr des ersten Geräts (VirtualClock → sofort)."""
 
     def __init__(self, *devices: MockCsrDevice, clock=None):
@@ -2974,7 +2974,7 @@ MOCK_HID_TAG = b"MOCKHID"
 def crc16_xmodem(data: bytes, crc: int = 0) -> int:
     """CRC-16/XMODEM (Poly 0x1021, Init 0, ohne Reflexion/Final-XOR) [RE]
     Tabelle ``0000 1021 2042 3063``.  Eigene Umsetzung (nicht aus
-    opensena), damit der Simulator den Host unabhängig prüft."""
+    dmsena), damit der Simulator den Host unabhängig prüft."""
     for byte in data:
         crc ^= byte << 8
         for _ in range(8):
@@ -3169,7 +3169,7 @@ class HidRecord:
 
 @dataclass(frozen=True)
 class MockHidrawInfo:
-    """Ersatz für :class:`opensena.hidraw.HidrawInfo` (gleiche Felder) + ``open()``."""
+    """Ersatz für :class:`dmsena.hidraw.HidrawInfo` (gleiche Felder) + ``open()``."""
     devnode: str
     sysfs_path: str
     bustype: int
@@ -3212,7 +3212,7 @@ _MOCK_HID_REPORT_DESCRIPTOR = bytes([
 
 class MockHidHandle:
     """Geöffneter simulierter hidraw-Knoten (Schnittstelle wie
-    :class:`opensena.hidraw.HidrawDevice`: ``write``, ``read``, ``close`` …)."""
+    :class:`dmsena.hidraw.HidrawDevice`: ``write``, ``read``, ``close`` …)."""
 
     def __init__(self, sim: "MockHid30k", channel: str, generation: int, path: str):
         self._sim = sim
@@ -3273,7 +3273,7 @@ class MockHid30k:
 
     Ersatz für ``hidraw.find_hidraw`` ist :meth:`find_hidraw`; geöffnet wird
     über ``info.open()`` oder :meth:`open` (PID).  :meth:`open` passt direkt
-    als ``opener`` für ``opensena.hid30k.run_update`` (fehlt das Gerät:
+    als ``opener`` für ``dmsena.hid30k.run_update`` (fehlt das Gerät:
     ``OSError(ENOENT)``, der Host versucht es dann erneut).
 
     Wichtige Attribute: ``app_present``/``sub_present``, ``update_mode``,
@@ -3458,7 +3458,7 @@ class MockHid30k:
         return self.connected and (self.app_present if channel == HID_APP else self.bl_present)
 
     def find_hidraw(self, vid: int | None = None, pid: int | None = None) -> list[MockHidrawInfo]:
-        """Ersatz für :func:`opensena.hidraw.find_hidraw`."""
+        """Ersatz für :func:`dmsena.hidraw.find_hidraw`."""
         with self._lock:
             self._tick()
             out = []

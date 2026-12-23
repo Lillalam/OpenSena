@@ -1,17 +1,17 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="opensena/data/opensena-dark.svg">
-    <img src="opensena/data/opensena.svg" width="112" alt="OpenSena">
+    <source media="(prefers-color-scheme: dark)" srcset="dmsena/data/device-manager-for-sena-dark.svg">
+    <img src="dmsena/data/device-manager-for-sena.svg" width="112" alt="Device Manager for Sena">
   </picture>
 </p>
 
-# OpenSena – Sena Device Manager für Linux (inoffiziell)
+# Device Manager for Sena – Linux-App für das Sena 30K (inoffiziell)
 
 **Eigene Sprachansagen für das Sena 30K – und endlich ein Sena Device Manager für Linux.**
 
 - 🎙️ **Eigene Ansagen:** die gesprochenen Ansagen des Headsets durch beliebige Sounds ersetzen –
   deine eigene Stimme, einen Soundeffekt, eine andere Sprache.
-- 🐧 **Für Linux gemacht:** Senas eigenen Device Manager gibt es nur für Windows und macOS. OpenSena
+- 🐧 **Für Linux gemacht:** Senas eigenen Device Manager gibt es nur für Windows und macOS. Device Manager for Sena
   ist eine echte Linux-App (AppImage) – und läuft auch unter **Windows und macOS**.
 - ⬇️ **Neueste Firmware direkt von Sena**, vor der Benutzung geprüft.
 
@@ -20,7 +20,7 @@ Kostenlos und Open Source. 🇬🇧 [English](README.md)
 Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad-Headset Sena 30K und
 30K V2, für Arch, CachyOS, Ubuntu, Debian, Fedora, Mint und andere.
 
-![OpenSena – Sprachansagen](docs/screenshots/prompts-de.png)
+![Device Manager for Sena – Sprachansagen](docs/screenshots/prompts-de.png)
 
 | Start | Firmware |
 |---|---|
@@ -31,7 +31,7 @@ Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad
 > Mac-Version noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
 
 > [!IMPORTANT]
-> OpenSena ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
+> Device Manager for Sena ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
 > **Ansagen aufs Headset aufspielen geht unter Linux mit dem Sena 30K V2** – auf eigene Gefahr, bisher an
 > einem Headset getestet. Bricht die Übertragung ab, können Ansagen fehlen, bis du sie wiederholst.
 > Die Haupt-Firmware wird nie geschrieben; für Firmware-Updates bitte das Programm von Sena nehmen.
@@ -86,9 +86,9 @@ Bis Beta 3 hieß die App „SDM Linux“, die Dateien dort beginnen noch mit `SD
 
 | System | Datei | Starten |
 |---|---|---|
-| **Linux** (x86_64, Distributionen ab 2022) | `OpenSena-…-x86_64.AppImage` | ausführbar machen, doppelklicken |
-| **Windows** 10/11 (64 Bit) | `OpenSena-…-windows-x64.zip` | entpacken, `OpenSena.exe` starten |
-| **macOS** (Apple-Chip, M1 und neuer) | `OpenSena-…-macos-arm64.dmg` | öffnen, App in *Programme* ziehen |
+| **Linux** (x86_64, Distributionen ab 2022) | `Device-Manager-for-Sena-…-x86_64.AppImage` | ausführbar machen, doppelklicken |
+| **Windows** 10/11 (64 Bit) | `Device-Manager-for-Sena-…-windows-x64.zip` | entpacken, `Device Manager for Sena.exe` starten |
+| **macOS** (Apple-Chip, M1 und neuer) | `Device-Manager-for-Sena-…-macos-arm64.dmg` | öffnen, App in *Programme* ziehen |
 
 Für MP3/OGG/FLAC braucht es **ffmpeg** (Linux: Paketverwaltung, Windows: `winget install ffmpeg`,
 macOS: `brew install ffmpeg`). Ohne ffmpeg gehen WAV-Dateien.
@@ -96,15 +96,15 @@ macOS: `brew install ffmpeg`). Ohne ffmpeg gehen WAV-Dateien.
 ### Linux
 
 ```bash
-chmod +x OpenSena-*-x86_64.AppImage
-./OpenSena-*-x86_64.AppImage
+chmod +x Device-Manager-for-Sena-*-x86_64.AppImage
+./Device-Manager-for-Sena-*-x86_64.AppImage
 ```
 Oder Rechtsklick → *Eigenschaften* → *Als Programm ausführen erlauben*. Auf der Seite **Info**
 legt *Ins Anwendungsmenü eintragen* einen Menüeintrag an. Braucht glibc 2.34 oder neuer
 (Ubuntu 22.04, Debian 12, Fedora 36, Linux Mint 21, Arch/Manjaro/CachyOS, openSUSE Tumbleweed …).
 
 Damit die App mit einem angeschlossenen Headset sprechen kann, fragt sie einmal nach deinem
-Passwort und richtet eine kleine USB-Regel ein (`/etc/udev/rules.d/60-opensena.rules`) – Knopf
+Passwort und richtet eine kleine USB-Regel ein (`/etc/udev/rules.d/60-device-manager-for-sena.rules`) – Knopf
 **Zugriff erlauben …** auf der Startseite.
 
 <details>
@@ -117,7 +117,7 @@ Passwort und richtet eine kleine USB-Regel ein (`/etc/udev/rules.d/60-opensena.r
 
 ### Windows
 
-Entpacken und **`OpenSena.exe`** starten – ohne Installation.
+Entpacken und **`Device Manager for Sena.exe`** starten – ohne Installation.
 
 > [!NOTE]
 > Das Programm ist **nicht signiert**. Windows SmartScreen warnt beim ersten Start:
@@ -125,7 +125,7 @@ Entpacken und **`OpenSena.exe`** starten – ohne Installation.
 
 ### macOS
 
-Die `.dmg` öffnen und **OpenSena** in *Programme* ziehen.
+Die `.dmg` öffnen und **Device Manager for Sena** in *Programme* ziehen.
 
 > [!NOTE]
 > Die App ist **nicht bei Apple notarisiert**. macOS blockiert sie beim ersten Start:
@@ -147,12 +147,12 @@ fragt sie nur GitHub nach der neuesten Version. Ohne deinen Klick wird nichts in
 Im Linux-AppImage steckt auch das Kommandozeilenwerkzeug:
 
 ```bash
-./OpenSena-*-x86_64.AppImage --help
-./OpenSena-*-x86_64.AppImage update --check --model 30KV2      # neueste Version bei Sena
-./OpenSena-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang GM
-./OpenSena-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img ansagen/ --lang GM
+./Device-Manager-for-Sena-*-x86_64.AppImage --help
+./Device-Manager-for-Sena-*-x86_64.AppImage update --check --model 30KV2      # neueste Version bei Sena
+./Device-Manager-for-Sena-*-x86_64.AppImage prompts list 30K-v4.5.2-build0.img --lang GM
+./Device-Manager-for-Sena-*-x86_64.AppImage prompts extract 30K-v4.5.2-build0.img ansagen/ --lang GM
 #   … ansagen/GM/*.wav bearbeiten …
-./OpenSena-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img ansagen/ meine-firmware.img --trim
+./Device-Manager-for-Sena-*-x86_64.AppImage prompts import 30K-v4.5.2-build0.img ansagen/ meine-firmware.img --trim
 ```
 
 Details: [docs/TECHNIK.de.md](docs/TECHNIK.de.md).
@@ -175,7 +175,7 @@ Siehe [README (englisch)](README.md#building-from-source).
 
 ## Rechtliches
 
-OpenSena ist ein unabhängiges Projekt und steht in keiner Verbindung zu Sena Technologies.
+Device Manager for Sena ist ein unabhängiges Projekt und steht in keiner Verbindung zu Sena Technologies.
 „Sena“ und „30K“ sind Marken ihrer Inhaber. Die Sena-Firmware ist urheberrechtlich geschützt
 und **nicht** enthalten: Die App lädt sie für dein eigenes Gerät von Senas Servern. Firmware-
 Dateien bitte nicht weitergeben, auch nicht verändert.

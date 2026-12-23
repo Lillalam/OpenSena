@@ -1,4 +1,4 @@
-"""Ermöglicht ``python3 -m opensena …``."""
+"""Ermöglicht ``python3 -m dmsena …``."""
 
 from .cli import main
 

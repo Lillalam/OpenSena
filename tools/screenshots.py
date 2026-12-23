@@ -16,7 +16,7 @@ sys.path.insert(0, ROOT)
 from PySide6.QtCore import QEventLoop, QSettings, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from opensena import appcore, i18n, qtapp  # noqa: E402
+from dmsena import appcore, i18n, qtapp  # noqa: E402
 
 INSTALLED = (4, 5, 2, 1, 0)                                # = 4.5.1
 DEVICE = {"pid": 0x3211, "model": "30KV2", "name": "30K V2", "usb_id": "092b:3211", "hidraw": [],
@@ -35,7 +35,7 @@ def main() -> int:
     out = os.path.join(ROOT, "docs", "screenshots")
     app = QApplication([])
     appcore.read_installed_version = lambda d: INSTALLED
-    qtapp.display_path = lambda p: "~/.cache/opensena"
+    qtapp.display_path = lambda p: "~/.cache/device-manager-for-sena"
     for lang in ("en", "de"):
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copy(sys.argv[1], tmp)

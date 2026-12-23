@@ -16,7 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from opensena import hid30k, promptedit, prompts, vp  # noqa: E402
+from dmsena import hid30k, promptedit, prompts, vp  # noqa: E402
 
 
 def tone(freq, seconds, amp=8000, rate=8000):
@@ -253,7 +253,7 @@ class TestFolderImport(unittest.TestCase):
         self.assertAlmostEqual(vp.active_rms(got), vp.active_rms(tone(600, 0.1, amp=1000)), delta=60)
 
     def test_cli_import(self):
-        from opensena import cli
+        from dmsena import cli
         lang = self.s.languages()[0]
         n0 = self.s.rows(lang)[0]["num"]
         out = os.path.join(self.root, "neu.img")

@@ -27,9 +27,9 @@ Beide CRCs: reflektierte CRC-32 (Polynom 0xEDB88320), Startwert 0xFFFFFFFF,
 
 Kommandozeile::
 
-    python3 -m opensena.dfufile info    DATEI [--json]
-    python3 -m opensena.dfufile extract DATEI -o VERZEICHNIS
-    python3 -m opensena.dfufile rebuild QUELLE -o AUSGABE [--section N=DATEI] [--comment TEXT] ...
+    python3 -m dmsena.dfufile info    DATEI [--json]
+    python3 -m dmsena.dfufile extract DATEI -o VERZEICHNIS
+    python3 -m dmsena.dfufile rebuild QUELLE -o AUSGABE [--section N=DATEI] [--comment TEXT] ...
 """
 
 from __future__ import annotations
@@ -125,8 +125,8 @@ SENA_SHORT_RECORD_LEN = 32
 SENA_LONG_RECORD_LEN = 312
 
 MANIFEST_NAME = "manifest.json"
-MANIFEST_FORMAT = "opensena-dfu-extract"
-OLD_MANIFEST_FORMAT = "sdm-linux-dfu-extract"      # bis 0.1.0-beta.3
+MANIFEST_FORMAT = "dmsena-dfu-extract"
+OLD_MANIFEST_FORMATS = ("opensena-dfu-extract", "sdm-linux-dfu-extract")
 MANIFEST_VERSION = 1
 
 
@@ -992,8 +992,8 @@ def rebuild_from_dir(
 ) -> bytes:
     d = Path(directory)
     m = json.loads((d / MANIFEST_NAME).read_text(encoding="utf-8"))
-    if m.get("format") not in (MANIFEST_FORMAT, OLD_MANIFEST_FORMAT):
-        raise ValueError(f"{d / MANIFEST_NAME}: kein Manifest von opensena.dfufile")
+    if m.get("format") not in (MANIFEST_FORMAT, *OLD_MANIFEST_FORMATS):
+        raise ValueError(f"{d / MANIFEST_NAME}: kein Manifest von dmsena.dfufile")
     if m.get("container_only"):
         raise ValueError("Sena-Container neu packen wird nicht unterstützt; ein Modul einzeln bearbeiten")
     if not m.get("suffix"):
@@ -1194,7 +1194,7 @@ def _cmd_rebuild(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="python3 -m opensena.dfufile",
+        prog="python3 -m dmsena.dfufile",
         description="CSR-/Sena-DFU-Firmwaredateien prüfen, zerlegen und neu packen "
                     "(Format rekonstruiert aus DFUEngine.dll, BlueSuite 2.3).",
     )

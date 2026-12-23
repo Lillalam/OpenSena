@@ -18,8 +18,8 @@ import wave
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from opensena import hid30k, vp, webgui
-from opensena.promptedit import EditError, PromptSession
+from dmsena import hid30k, vp, webgui
+from dmsena.promptedit import EditError, PromptSession
 
 
 def tone(freq, seconds, amp=3000, rate=vp.RATE):
@@ -221,7 +221,7 @@ class ServerCase(unittest.TestCase):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         h = {"Host": host or f"127.0.0.1:{self.port}"}
         if token:
-            h["X-OpenSena-Token"] = self.token
+            h["X-DMSena-Token"] = self.token
         h.update(headers or {})
         if isinstance(body, (dict, list)):
             body = json.dumps(body).encode()
@@ -241,13 +241,13 @@ class TestServerSecurity(ServerCase):
     def test_page_without_token(self):
         st, h, data = self.req("GET", "/", token=False)
         self.assertEqual(st, 200)
-        self.assertIn(b"OpenSena", data)
+        self.assertIn(b"Device Manager for Sena", data)
         self.assertIn("frame-ancestors 'none'", h.get("Content-Security-Policy", ""))
 
     def test_api_needs_token(self):
         st, _, _ = self.req("GET", "/api/state", token=False)
         self.assertEqual(st, 403)
-        st, _, _ = self.req("GET", "/api/state", token=False, headers={"X-OpenSena-Token": "falsch"})
+        st, _, _ = self.req("GET", "/api/state", token=False, headers={"X-DMSena-Token": "falsch"})
         self.assertEqual(st, 403)
         st, _, _ = self.req("GET", f"/api/state?t={self.token}", token=False)
         self.assertEqual(st, 200)
@@ -299,7 +299,7 @@ class TestServerFlow(ServerCase):
         st, h, out = self.req("GET", "/api/build")
         self.assertEqual(st, 200)
         self.assertIn("eigene-ansagen", h["Content-Disposition"])
-        report = json.loads(h["X-OpenSena-Report"])
+        report = json.loads(h["X-DMSena-Report"])
         self.assertGreater(report["changed_bytes"], 0)
         c = hid30k.parse_container(out)
         new = vp.VpImage(c.section("vp.bin").data)

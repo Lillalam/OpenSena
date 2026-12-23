@@ -3,14 +3,14 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "opensena"
+name = "device-manager-for-sena"
 version = "0.1.0b4"
 description = "Unofficial companion app for Sena 30K headsets: custom voice prompts, latest firmware from Sena (Linux, Windows, macOS)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 license-files = ["LICENSE"]
-authors = [{ name = "opensena contributors" }]
+authors = [{ name = "Device Manager for Sena contributors" }]
 keywords = ["sena", "bluetooth", "headset", "csr", "bluecore", "dfu", "bccmd", "libusb"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -31,16 +31,16 @@ dependencies = []
 gui = ["PySide6-Essentials>=6.5"]
 
 [project.scripts]
-opensena = "opensena.cli:main"
+dmsena = "dmsena.cli:main"
 
 [project.gui-scripts]
-opensena-gui = "opensena.qtapp:main"
+dmsena-gui = "dmsena.qtapp:main"
 
 [tool.setuptools]
-packages = ["opensena"]
+packages = ["dmsena"]
 
 [tool.setuptools.package-data]
-opensena = ["*.html", "data/*"]
+dmsena = ["*.html", "data/*"]
 
 [tool.setuptools.data-files]
-"share/opensena/udev" = ["udev/60-opensena.rules"]
+"share/device-manager-for-sena/udev" = ["udev/60-device-manager-for-sena.rules"]

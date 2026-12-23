@@ -1,4 +1,4 @@
-"""Tests für opensena/updater.py – kein Netz, kein echtes AppImage."""
+"""Tests für dmsena/updater.py – kein Netz, kein echtes AppImage."""
 import hashlib
 import io
 import json
@@ -11,13 +11,13 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from opensena import updater as up  # noqa: E402
+from dmsena import updater as up  # noqa: E402
 
-URL = f"https://github.com/{up.REPO}/releases/download/v0.1.0-beta.4/OpenSena-0.1.0-beta.4-x86_64.AppImage"
+URL = f"https://github.com/{up.REPO}/releases/download/v0.1.0-beta.4/Device-Manager-for-Sena-0.1.0-beta.4-x86_64.AppImage"
 
 
 def script(version, code=0):
-    return f"#!/bin/sh\necho opensena {version}\nexit {code}\n".encode()
+    return f"#!/bin/sh\necho dmsena {version}\nexit {code}\n".encode()
 
 
 def answer(data, tag="v0.1.0-beta.4", url=URL, **over):
@@ -49,7 +49,7 @@ class TestVersion(unittest.TestCase):
                 up.check("0.1.0-beta.3")
 
     def test_only_own_verifiable_files(self):
-        for over in ({"url": "https://example.com/OpenSena-x86_64.AppImage"}, {"digest": None}, {"digest": "md5:1"}):
+        for over in ({"url": "https://example.com/Device-Manager-for-Sena-x86_64.AppImage"}, {"digest": None}, {"digest": "md5:1"}):
             self.assertIsNone(up.parse_release(answer(b"x", **over)).url, over)
 
 
@@ -59,7 +59,7 @@ class TestInstall(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = pathlib.Path(tmp.name)
-        self.app = self.dir / "OpenSena.AppImage"
+        self.app = self.dir / "Device-Manager-for-Sena.AppImage"
         self.app.write_bytes(b"alt")
         self.app.chmod(0o755)
 
@@ -70,14 +70,14 @@ class TestInstall(unittest.TestCase):
 
     def assert_untouched(self):
         self.assertEqual(self.app.read_bytes(), b"alt")
-        self.assertEqual(os.listdir(self.dir), ["OpenSena.AppImage"])
+        self.assertEqual(os.listdir(self.dir), ["Device-Manager-for-Sena.AppImage"])
 
     def test_success(self):
         new = script("0.1.0-beta.4")
         self.run_with(new)
         self.assertEqual(self.app.read_bytes(), new)
         self.assertEqual(self.app.stat().st_mode & 0o777, 0o755)
-        self.assertEqual(os.listdir(self.dir), ["OpenSena.AppImage"])
+        self.assertEqual(os.listdir(self.dir), ["Device-Manager-for-Sena.AppImage"])
 
     def test_failures_leave_old_version(self):
         good = script("0.1.0-beta.4")

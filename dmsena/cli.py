@@ -1,16 +1,16 @@
-"""Kommandozeile von opensena.
+"""Kommandozeile von dmsena.
 
 Unterbefehle::
 
-    opensena list [--all] [--json]
-    opensena info [-d GERÄT] [--json]
-    opensena settings get [-d GERÄT] [SCHLÜSSEL ...] [--all] [--json]
-    opensena settings set [-d GERÄT] SCHLÜSSEL WERT [--dry-run] [--yes]
-    opensena update [-d GERÄT] [--file DATEI] [--check] [--dry-run] [--yes]
-    opensena fw info DATEI
-    opensena fw extract DATEI ZIELORDNER
-    opensena fw rebuild ORDNER AUSGABE [--base DATEI]
-    opensena prompts list|extract|replace|import …
+    dmsena list [--all] [--json]
+    dmsena info [-d GERÄT] [--json]
+    dmsena settings get [-d GERÄT] [SCHLÜSSEL ...] [--all] [--json]
+    dmsena settings set [-d GERÄT] SCHLÜSSEL WERT [--dry-run] [--yes]
+    dmsena update [-d GERÄT] [--file DATEI] [--check] [--dry-run] [--yes]
+    dmsena fw info DATEI
+    dmsena fw extract DATEI ZIELORDNER
+    dmsena fw rebuild ORDNER AUSGABE [--base DATEI]
+    dmsena prompts list|extract|replace|import …
 
 ``list`` und ``info`` sind hier vollständig implementiert (rein lesend).  Die
 übrigen Befehle delegieren an Protokollmodule, die separat entwickelt werden
@@ -19,7 +19,7 @@ Meldung (Exit-Code 3).
 
 Hook-Vertrag für die Protokollmodule
 ------------------------------------
-Jeder Befehl ruft ``opensena.<modul>.<hook>(args)`` auf und verwendet dessen
+Jeder Befehl ruft ``dmsena.<modul>.<hook>(args)`` auf und verwendet dessen
 Rückgabewert (``int`` oder ``None`` = 0) als Exit-Code:
 
 =====================  ==================  ===========================
@@ -69,7 +69,7 @@ EXIT_MISSING = 3
 EXIT_NO_DEVICE = 4
 EXIT_ABORTED = 5
 
-log = logging.getLogger("opensena")
+log = logging.getLogger("dmsena")
 
 
 class CLIError(Exception):
@@ -121,19 +121,19 @@ def confirm(question: str, *, assume_yes: bool = False, token: str = "ja") -> bo
 
 
 def load_module(name: str, command: str):
-    """Protokollmodul ``opensena.<name>`` lazy importieren."""
+    """Protokollmodul ``dmsena.<name>`` lazy importieren."""
     full = f"{__package__}.{name}"
     try:
         return importlib.import_module(full)
     except ModuleNotFoundError as exc:
         if exc.name == full:
             raise CLIError(
-                f"Der Befehl '{command}' braucht das Modul opensena/{name}.py, das (noch) nicht "
+                f"Der Befehl '{command}' braucht das Modul dmsena/{name}.py, das (noch) nicht "
                 f"vorhanden ist – es wird separat entwickelt.",
                 EXIT_MISSING,
             ) from None
         raise CLIError(
-            f"Modul opensena/{name}.py konnte nicht geladen werden: fehlende Abhängigkeit "
+            f"Modul dmsena/{name}.py konnte nicht geladen werden: fehlende Abhängigkeit "
             f"'{exc.name}'.",
             EXIT_MISSING,
         ) from exc
@@ -146,7 +146,7 @@ def dispatch(
     command: str,
     fallback: Callable[[Any, argparse.Namespace], int | None] | None = None,
 ) -> int:
-    """Hook ``opensena.<module>.<hook>(args)`` aufrufen (siehe Moduldoku).
+    """Hook ``dmsena.<module>.<hook>(args)`` aufrufen (siehe Moduldoku).
 
     Fehlt der Hook, wird – falls angegeben – ``fallback(modul, args)``
     verwendet (Adapter auf eine bekannte Modul-API)."""
@@ -157,13 +157,13 @@ def dispatch(
             ret = fallback(mod, args)
         except NotImplementedError as exc:
             raise CLIError(
-                f"'{command}' ist in opensena/{module}.py noch nicht fertig implementiert: {exc}",
+                f"'{command}' ist in dmsena/{module}.py noch nicht fertig implementiert: {exc}",
                 EXIT_MISSING,
             ) from None
         return EXIT_OK if ret is None else int(ret)
     if fn is None:
         raise CLIError(
-            f"Das Modul opensena/{module}.py ist vorhanden, stellt aber die für '{command}' "
+            f"Das Modul dmsena/{module}.py ist vorhanden, stellt aber die für '{command}' "
             f"erwartete Funktion {hook}(args) nicht bereit (API-Abgleich nötig).",
             EXIT_MISSING,
         )
@@ -220,7 +220,7 @@ def select_device(selector: str | None, *, required: bool = True, allow_any_vend
         hint = f" passend zu '{selector}'" if selector else ""
         raise CLIError(
             f"Kein Sena-Gerät{hint} gefunden. Headset per USB anschließen und einschalten; "
-            "'opensena list --all' zeigt alle USB-Geräte.",
+            "'dmsena list --all' zeigt alle USB-Geräte.",
             EXIT_NO_DEVICE,
         )
     if len(found) > 1:
@@ -247,7 +247,7 @@ def cmd_list(args: argparse.Namespace) -> int:
     if not found:
         print("Keine Sena-Geräte gefunden.")
         print("  • Headset per USB-Datenkabel anschließen (nicht nur Ladekabel) und einschalten.")
-        print("  • Mit 'opensena list --all' alle USB-Geräte anzeigen.")
+        print("  • Mit 'dmsena list --all' alle USB-Geräte anzeigen.")
         return EXIT_OK
     label = "USB-Geräte" if args.all else "Sena-/CSR-Geräte"
     print(f"{len(found)} {label} gefunden:\n")
@@ -425,7 +425,7 @@ def _update_check_fallback(mod, args: argparse.Namespace) -> int:
     latest = getattr(mod, "latest_for_model", None)
     if latest is None:
         raise CLIError(
-            "opensena/firmware_server.py bietet weder cli_update_check(args) noch "
+            "dmsena/firmware_server.py bietet weder cli_update_check(args) noch "
             "latest_for_model(model) an (API-Abgleich nötig).",
             EXIT_MISSING,
         )
@@ -449,7 +449,7 @@ def _fw_info_fallback(mod, args: argparse.Namespace) -> int:
     ``main(argv)`` mit Unterbefehl ``info`` anbietet."""
     sub_main = getattr(mod, "main", None)
     if sub_main is None:
-        raise CLIError("opensena/dfufile.py bietet weder cli_fw_info(args) noch main(argv) an "
+        raise CLIError("dmsena/dfufile.py bietet weder cli_fw_info(args) noch main(argv) an "
                        "(API-Abgleich nötig).", EXIT_MISSING)
     return sub_main(["info", str(Path(args.file).expanduser())])
 
@@ -509,7 +509,7 @@ def _require_file(path: str) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="opensena",
+        prog="dmsena",
         description="Sena Device Manager für Linux – Geräte erkennen, Firmware aktualisieren, "
                     "Einstellungen und Sprachansagen bearbeiten (inoffiziell).",
     )
@@ -560,7 +560,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("-y", "--yes", action="store_true", help="ohne Rückfrage flashen")
     sp.add_argument("--cache-dir", metavar="ORDNER",
                     default=None,
-                    help="Ablage für heruntergeladene Firmware (Standard: ~/.cache/opensena)")
+                    help="Ablage für heruntergeladene Firmware (Standard: ~/.cache/device-manager-for-sena)")
     sp.set_defaults(func=cmd_update)
 
     sp = sub.add_parser("fw", help="Firmware-Dateien untersuchen/entpacken/neu bauen")
@@ -631,7 +631,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="(--web) nicht automatisch beenden, wenn die Seite geschlossen ist")
     sp.add_argument("--selftest", action="store_true", help=argparse.SUPPRESS)
     sp.add_argument("--install-desktop", action="store_true",
-                    help="Eintrag „OpenSena“ ins Anwendungsmenü legen (~/.local/share/applications)")
+                    help="Eintrag „Device Manager for Sena“ ins Anwendungsmenü legen (~/.local/share/applications)")
     sp.set_defaults(func=cmd_gui)
 
     return p
@@ -654,7 +654,7 @@ def cmd_gui(args: argparse.Namespace) -> int:
         else:
             return qtapp.main(lang=args.lang, selftest=args.selftest)
     from . import webgui
-    token = os.environ.get("OPENSENA_GUI_TOKEN") or None   # nur für Tests/Entwicklung
+    token = os.environ.get("DMSENA_GUI_TOKEN") or None   # nur für Tests/Entwicklung
     return webgui.run(port=args.port, open_browser=not args.no_browser, token=token,
                       idle_exit=not args.keep_running)
 

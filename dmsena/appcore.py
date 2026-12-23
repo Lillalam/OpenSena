@@ -31,7 +31,7 @@ MODELS = {"30KV2": ("Sena 30K V2", hid30k.PID_30K_V2_APP),
 PID_TO_MODEL = {hid30k.PID_30K_V2_APP: "30KV2", hid30k.PID_30K_V2_SUB: "30KV2",
                 hid30k.PID_30K_APP: "30K", hid30k.PID_30K_SUB: "30K",
                 hid30k.PID_BOOM_30K_APP: "30K"}
-UDEV_RULE = "60-opensena.rules"
+UDEV_RULE = "60-device-manager-for-sena.rules"
 UDEV_DIRS = ("/etc/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d")
 
 
@@ -247,7 +247,7 @@ RULE_PATH = os.path.join(DATA, UDEV_RULE)
 
 
 def udev_installed() -> list[str]:
-    return [os.path.join(d, name) for d in UDEV_DIRS for name in (UDEV_RULE, migrate.OLD_UDEV_RULE)
+    return [os.path.join(d, name) for d in UDEV_DIRS for name in (UDEV_RULE, *migrate.OLD_UDEV_RULES)
             if os.path.exists(os.path.join(d, name))]
 
 
@@ -257,7 +257,7 @@ def pkexec_udev_command() -> tuple[list[str], str]:
     Die Regel wird vorher nach /tmp kopiert: Aus dem FUSE-Mount eines AppImage
     kann root nicht lesen. Rückgabe: (Befehl, temporärer Ordner zum Aufräumen).
     """
-    tmpdir = tempfile.mkdtemp(prefix="opensena-udev-")
+    tmpdir = tempfile.mkdtemp(prefix="dmsena-udev-")
     dst = os.path.join(tmpdir, UDEV_RULE)
     shutil.copyfile(RULE_PATH, dst)
     os.chmod(tmpdir, 0o755)
@@ -432,18 +432,18 @@ def quick_usb_scan(root: str = "/sys/bus/usb/devices") -> frozenset:
 # =============================================================================
 DESKTOP_ENTRY = """[Desktop Entry]
 Type=Application
-Name=OpenSena
+Name=Device Manager for Sena
 GenericName=Headset Manager
 GenericName[de]=Headset-Manager
 Comment=Firmware and voice prompts for Sena 30K headsets (unofficial)
 Comment[de]=Firmware und Sprachansagen für Sena-30K-Headsets (inoffiziell)
-Exec=env PYTHONPATH={project} {python} -m opensena gui
-Icon=opensena
+Exec=env PYTHONPATH={project} {python} -m dmsena gui
+Icon=device-manager-for-sena
 Terminal=false
 Categories=Utility;
 Keywords=Sena;30K;Headset;Firmware;Bluetooth;Voice;Prompts;
 StartupNotify=true
-StartupWMClass=opensena
+StartupWMClass=device-manager-for-sena
 """
 
 
@@ -458,7 +458,7 @@ def _copy_icon(dark: bool) -> str:
     """Helles oder dunkles Symbol unter ~/.local/share ablegen; gibt den Pfad zurück."""
     icons = os.path.join(os.path.expanduser("~"), ".local", "share", "icons", "hicolor", "scalable", "apps")
     os.makedirs(icons, exist_ok=True)
-    name = "opensena-dark.svg" if dark else "opensena.svg"
+    name = "device-manager-for-sena-dark.svg" if dark else "device-manager-for-sena.svg"
     shutil.copyfile(os.path.join(DATA, name), os.path.join(icons, name))
     return os.path.join(icons, name)
 
@@ -468,12 +468,12 @@ def sync_desktop_icon(dark: bool) -> bool:
 
     Nur die Icon-Zeile ändert sich, und nur, wenn sie auf ein Symbol dieser App zeigt.
     """
-    path = os.path.join(os.path.expanduser("~"), ".local", "share", "applications", "opensena.desktop")
+    path = os.path.join(os.path.expanduser("~"), ".local", "share", "applications", "device-manager-for-sena.desktop")
     try:
         with open(path, encoding="utf-8") as fh:
             old = fh.read()
-        m = re.search(r"^Icon=.*/(opensena(?:-dark)?\.svg)$", old, re.M)
-        if not m or m[1] == ("opensena-dark.svg" if dark else "opensena.svg"):
+        m = re.search(r"^Icon=.*/(device-manager-for-sena(?:-dark)?\.svg)$", old, re.M)
+        if not m or m[1] == ("device-manager-for-sena-dark.svg" if dark else "device-manager-for-sena.svg"):
             return False
         icon = _copy_icon(dark).replace("\\", "\\\\")
         tmp = path + ".neu"
@@ -496,11 +496,11 @@ def install_desktop_entry(python: Optional[str] = None, *, appimage: Optional[st
     icon = _copy_icon(dark)
     d = os.path.join(home, "applications")
     os.makedirs(d, exist_ok=True)
-    path = os.path.join(d, "opensena.desktop")
+    path = os.path.join(d, "device-manager-for-sena.desktop")
     text = DESKTOP_ENTRY.format(project=PROJECT, python=python or sys.executable)
     # Voller Pfad statt Themenname: Plasma merkt sich beim Start, welche Symbolordner es gibt, und
     # zeigt ein danach installiertes Themensymbol erst nach dem nächsten Anmelden.
-    text = text.replace("Icon=opensena\n", "Icon=" + icon.replace("\\", "\\\\") + "\n")
+    text = text.replace("Icon=device-manager-for-sena\n", "Icon=" + icon.replace("\\", "\\\\") + "\n")
     if appimage:
         quoted = desktop_quote(appimage)
         text = "\n".join(f"Exec={quoted} gui" if line.startswith("Exec=") else line

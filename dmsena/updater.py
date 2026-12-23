@@ -20,7 +20,7 @@ from typing import Callable, Optional
 from . import firmware_server as fs
 from .i18n import _
 
-REPO = "Lillalam/OpenSena"
+REPO = "Lillalam/device-manager-for-sena-linux"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGE_URL = f"https://github.com/{REPO}/releases/latest"
 _DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
@@ -96,7 +96,7 @@ def install(rel: Release, path: str, progress: Callable[[int, Optional[int]], No
         raise UpdateError(_("There is no verifiable file for this system."))
     tmp = None
     try:
-        fd, tmp = tempfile.mkstemp(prefix=".opensena-update-", suffix=".AppImage", dir=os.path.dirname(path))
+        fd, tmp = tempfile.mkstemp(prefix=".dmsena-update-", suffix=".AppImage", dir=os.path.dirname(path))
         os.close(fd)
         fs.download(rel.url, tmp, expected_size=rel.size, checksum=rel.sha256, checksum_algo="sha256",
                     progress=progress)

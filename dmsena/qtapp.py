@@ -1,6 +1,6 @@
-"""OpenSena – Desktop-App (Qt / PySide6).
+"""Device Manager for Sena – Desktop-App (Qt / PySide6).
 
-Start: ``python -m opensena gui`` (ohne PySide6 → Browser-Oberfläche).
+Start: ``python -m dmsena gui`` (ohne PySide6 → Browser-Oberfläche).
 Aufbau: Seitenleiste mit Start (Checkliste), Firmware, Ansagen, Info.
 Die Logik steckt in appcore/promptedit/firmware_server/hid30k; hier nur Oberfläche.
 Es wird nie etwas auf das Headset geschrieben (Aufspielen gesperrt).
@@ -44,11 +44,11 @@ from . import firmware_server as fs
 from .i18n import _, num
 from .promptedit import EditError
 
-APP_NAME = "OpenSena"
-APP_ID = "opensena"                       # .desktop-Name / Wayland-App-ID
-REPO_URL = "https://github.com/Lillalam/OpenSena"
-ICON_PATH = os.path.join(appcore.DATA, "opensena.svg")
-ICON_DARK_PATH = os.path.join(appcore.DATA, "opensena-dark.svg")
+APP_NAME = "Device Manager for Sena"
+APP_ID = "device-manager-for-sena"        # .desktop-Name / Wayland-App-ID
+REPO_URL = "https://github.com/Lillalam/device-manager-for-sena-linux"
+ICON_PATH = os.path.join(appcore.DATA, "device-manager-for-sena.svg")
+ICON_DARK_PATH = os.path.join(appcore.DATA, "device-manager-for-sena-dark.svg")
 ACCENT = "#0f766e"
 IS_LINUX = sys.platform.startswith("linux")
 
@@ -133,7 +133,7 @@ class Player(QObject):
         super().__init__(parent)
         self.proc: Optional[subprocess.Popen] = None
         self.key = None
-        self.tmpdir = tempfile.mkdtemp(prefix="opensena-audio-")
+        self.tmpdir = tempfile.mkdtemp(prefix="dmsena-audio-")
         self.timer = QTimer(self, interval=200)
         self.timer.timeout.connect(self._poll)
 
@@ -1970,7 +1970,7 @@ class MainWindow(QMainWindow):
         elif getattr(sys, "frozen", False):            # PyInstaller-Programm (Windows)
             QProcess.startDetached(sys.executable, [])
         else:
-            QProcess.startDetached(sys.executable, ["-m", "opensena", "gui"])
+            QProcess.startDetached(sys.executable, ["-m", "dmsena", "gui"])
         self.close()
 
     # --- Modell, Firmware ---------------------------------------------------------
@@ -2115,8 +2115,8 @@ def system_prefers_dark(app: QApplication) -> bool:
 
 def apply_theme(app: QApplication, dark: Optional[bool] = None) -> None:
     app.setStyle("Fusion")
-    if dark is None and os.environ.get("OPENSENA_THEME") in ("light", "dark"):   # Hell/Dunkel erzwingen
-        dark = os.environ["OPENSENA_THEME"] == "dark"
+    if dark is None and os.environ.get("DMSENA_THEME") in ("light", "dark"):   # Hell/Dunkel erzwingen
+        dark = os.environ["DMSENA_THEME"] == "dark"
     dark = system_prefers_dark(app) if dark is None else dark
     pal = QPalette()
     if dark:
@@ -2165,14 +2165,15 @@ def apply_theme(app: QApplication, dark: Optional[bool] = None) -> None:
 
 def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selftest: bool = False) -> int:
     QApplication.setApplicationName(APP_NAME)
-    QApplication.setOrganizationName("opensena")
+    QApplication.setOrganizationName("device-manager-for-sena")
     QApplication.setApplicationVersion(__version__)
     QApplication.setDesktopFileName(APP_ID)
     app = QApplication.instance() or QApplication([sys.argv[0], *(argv or [])])
     settings = QSettings()
     if not selftest:
         migrate.cache(fs.DEFAULT_CACHE)
-        migrate.settings(settings, QSettings(migrate.OLD_NAME, migrate.OLD_APP_NAME))
+        for old in migrate.OLD:
+            migrate.settings(settings, QSettings(*old))
     chosen = lang or settings.value("language", "") or None
     if chosen is None and i18n.env_language() is None and sys.platform != "win32":
         # z. B. macOS: aus dem Finder gestartete Apps haben kein LANG → Systemsprache von Qt
@@ -2193,7 +2194,7 @@ def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selfte
     if not selftest and auto_update_check(settings):
         QTimer.singleShot(1500, win.updates.check)
     if selftest:                                  # für Paket-Tests: Fenster bauen, kurz laufen, beenden
-        shots = os.environ.get("OPENSENA_SELFTEST_SHOTS")  # Ordner: Bild jeder Seite speichern
+        shots = os.environ.get("DMSENA_SELFTEST_SHOTS")  # Ordner: Bild jeder Seite speichern
 
         def grab_pages():
             if shots:
@@ -2213,8 +2214,8 @@ def main(argv: Optional[list[str]] = None, *, lang: Optional[str] = None, selfte
                 f"os={sys.platform}")
         if sys.stdout is not None:                     # Fensterprogramm ohne Konsole: kein stdout
             print(line, flush=True)
-        if os.environ.get("OPENSENA_SELFTEST_OUT"):
-            with open(os.environ["OPENSENA_SELFTEST_OUT"], "w", encoding="utf-8") as fh:
+        if os.environ.get("DMSENA_SELFTEST_OUT"):
+            with open(os.environ["DMSENA_SELFTEST_OUT"], "w", encoding="utf-8") as fh:
                 fh.write(line + "\n")
         return code if ok else 1
     return app.exec()
