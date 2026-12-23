@@ -201,6 +201,9 @@ class TestAppCore(unittest.TestCase):
         self.assertIn(f"PySide6-Essentials=={pyside}", ci)
         self.assertIn("pyinstaller==6.22.3", ci)
         self.assertIn("| 6.22.3 |", notes)
+        own = (lic.parent / "LICENSE").read_text(encoding="utf-8")
+        self.assertRegex(own, r"GNU GENERAL PUBLIC LICENSE\s+Version 3")
+        self.assertIn('text = "GPL-3.0-only"', (lic.parent / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", (lic / "LGPL-3.0-only.txt").read_text(encoding="utf-8"))
 
     def test_beta_version_and_paths(self):

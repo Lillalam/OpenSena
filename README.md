@@ -199,6 +199,11 @@ Sena Technologies. "Sena" and "30K" are trademarks of their respective owners.
 Sena firmware is copyrighted and is **not** included: the app downloads it from Sena's servers
 for your own device. Do not redistribute firmware files, modified or not.
 
-Code: [MIT License](LICENSE). The ready-to-run packages also contain Qt and PySide6 (LGPL-3.0),
+Copyright (C) 2026 Device Manager for Sena contributors. The code is free software under the
+[GNU General Public License, version 3](LICENSE) (GPL-3.0-only): you may use, change and share it, but
+versions you pass on must stay under the same license, with their source code. It comes without any
+warranty. Up to beta 3 the code was released under the MIT License.
+
+The ready-to-run packages also contain Qt and PySide6 (LGPL-3.0),
 Python (PSF License) and other components under their own licenses – see
 [licenses/THIRD-PARTY-NOTICES.md](licenses/THIRD-PARTY-NOTICES.md).

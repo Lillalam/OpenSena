@@ -8,7 +8,7 @@ version = "0.1.0b4"
 description = "Unofficial companion app for Sena 30K headsets: custom voice prompts, latest firmware from Sena (Linux, Windows, macOS)"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "GPL-3.0-only" }
 license-files = ["LICENSE"]
 authors = [{ name = "Device Manager for Sena contributors" }]
 keywords = ["sena", "bluetooth", "headset", "csr", "bluecore", "dfu", "bccmd", "libusb"]

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Device Manager for Sena contributors
 """dmsena – inoffizieller Sena Bluetooth Device Manager für Linux.
 
 Pakete/Module:

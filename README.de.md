@@ -180,6 +180,11 @@ Device Manager for Sena ist ein unabhängiges Projekt und steht in keiner Verbin
 und **nicht** enthalten: Die App lädt sie für dein eigenes Gerät von Senas Servern. Firmware-
 Dateien bitte nicht weitergeben, auch nicht verändert.
 
-Code: [MIT-Lizenz](LICENSE). Die fertigen Pakete enthalten außerdem Qt und PySide6 (LGPL-3.0),
+Copyright (C) 2026 Device Manager for Sena contributors. Der Code ist freie Software unter der
+[GNU General Public License, Version 3](LICENSE) (GPL-3.0-only): Du darfst ihn benutzen, ändern und
+weitergeben. Gibst du ihn weiter, auch geändert, muss er unter derselben Lizenz bleiben, samt
+Quellcode. Es gibt keine Garantie. Bis Beta 3 stand der Code unter der MIT-Lizenz.
+
+Die fertigen Pakete enthalten außerdem Qt und PySide6 (LGPL-3.0),
 Python (PSF-Lizenz) und weitere Bestandteile unter ihren eigenen Lizenzen – siehe
 [licenses/THIRD-PARTY-NOTICES.md](licenses/THIRD-PARTY-NOTICES.md) (englisch).

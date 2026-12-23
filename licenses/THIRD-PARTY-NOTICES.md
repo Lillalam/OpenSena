@@ -1,6 +1,6 @@
 # Third-party notices
 
-Device Manager for Sena's own code is under the [MIT License](../LICENSE). The ready-to-run packages
+Device Manager for Sena's own code is under the [GNU General Public License, version 3](../LICENSE). The ready-to-run packages
 (Linux AppImage, Windows ZIP, macOS DMG) also contain the following components, each under its own
 license. The license texts are in this folder.
 

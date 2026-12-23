@@ -97,7 +97,7 @@ def build() -> str:
         "CFBundleShortVersionString": apple_version(ver), "CFBundleVersion": apple_version(ver),
         "DMSenaVersion": ver,
         "NSHighResolutionCapable": True, "LSApplicationCategoryType": "public.app-category.utilities",
-        "NSHumanReadableCopyright": "MIT License · unofficial, not affiliated with Sena Technologies",
+        "NSHumanReadableCopyright": "GPL-3.0 · unofficial, not affiliated with Sena Technologies",
     })
     with open(plist_path, "wb") as fh:
         plistlib.dump(info, fh)

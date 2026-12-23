@@ -1682,7 +1682,7 @@ class AboutPage(QWidget):
             c.addWidget(self.beta_lbl)
         if REPO_URL:
             c.addWidget(QLabel(f'<a href="{REPO_URL}">{REPO_URL}</a>', openExternalLinks=True))
-        lic = _("License: MIT. Uses Qt and PySide6 (LGPL-3.0), Python (PSF) and other components "
+        lic = _("License: GPL-3.0. Uses Qt and PySide6 (LGPL-3.0), Python (PSF) and other components "
                 "under their own licenses.")
         if REPO_URL:
             lic += f' <a href="{REPO_URL}/blob/main/licenses/THIRD-PARTY-NOTICES.md">' + \
