@@ -352,6 +352,9 @@ class QtCase(unittest.TestCase):
         p = mock.patch.object(appcore, "read_installed_version", return_value=None)
         self.read_version = p.start()                         # Tests sprechen nie mit einem echten Headset
         self.addCleanup(p.stop)
+        p = mock.patch("dmsena.hidraw.HidrawDevice", side_effect=AssertionError("echtes Gerät"))
+        p.start()                                            # auch dann nicht, wenn eines angesteckt ist
+        self.addCleanup(p.stop)
         self.tmp = tempfile.mkdtemp(prefix="sdm-qt-")
         self.blob, self.files = make_firmware()
         self.img = os.path.join(self.tmp, "30K-v4.5.2-test.img")
@@ -394,7 +397,7 @@ class TestQtWindow(QtCase):
         for i in range(4):
             self.win.goto(i)
             self.assertEqual(self.win.pages.currentIndex(), i)
-        self.assertFalse(self.win.firmware.flash_btn.isEnabled())
+        self.assertEqual(self.win.firmware.flash_btn.isEnabled(), appcore.IS_LINUX)
         self.assertFalse(self.win.prompts.save_btn.isEnabled())
 
     def test_icon_follows_theme(self):
@@ -907,16 +910,16 @@ class TestInstallAndSpaceUi(QtCase):
         win.close()
 
     def test_what_is_unlocked(self):
-        self.assertFalse(dfu.REAL_FLASH_ENABLED)                              # Haupt-Firmware nie
-        self.assertFalse(self.win.firmware.flash_btn.isEnabled())
+        fp = self.win.firmware
+        self.assertTrue(fp.flash_btn.isEnabled())                             # ganze Firmware, 30K V2, Linux
         self.assertTrue(self.win.prompts.install_btn.isEnabled())             # Ansagen, 30K V2, Linux
         s = self.core.session
-        with mock.patch.object(appcore, "IS_LINUX", False):
-            self.assertFalse(install.available(s))
-        with mock.patch.object(PromptSession, "model_pid", hid30k.PID_30K_APP):
-            self.assertFalse(install.available(s))
-        self.core.session = PromptSession(vp.build_vp(self.files))            # nackte vp.bin: Modell unbekannt
-        self.assertFalse(install.available(self.core.session))
+        for free in (install.available, install.firmware_available):
+            with mock.patch.object(appcore, "IS_LINUX", False):
+                self.assertFalse(free(s))
+            with mock.patch.object(PromptSession, "model_pid", hid30k.PID_30K_APP):
+                self.assertFalse(free(s))
+            self.assertFalse(free(PromptSession(vp.build_vp(self.files))))    # nackte vp.bin: Modell unbekannt
         with mock.patch.object(dfu, "PROMPTS_FLASH_ENABLED", False):
             self.core.session = s
             self.win.prompts.reload()
@@ -1084,7 +1087,7 @@ class TestInstallFirmware(unittest.TestCase):
         self.s = PromptSession.open(self.path)
         for p in (mock.patch.object(dfu, "REAL_FLASH_ENABLED", True),
                   mock.patch.object(install.shutil, "which", return_value=None),
-                  mock.patch.object(install, "_open_pid", side_effect=AssertionError("echtes Gerät")),
+                  mock.patch("dmsena.hidraw.HidrawDevice", side_effect=AssertionError("echtes Gerät")),
                   mock.patch.object(appcore, "read_installed_version", return_value=(4, 5, 2, 1, 0))):
             p.start()
             self.addCleanup(p.stop)
@@ -1183,6 +1186,7 @@ class TestFirmwareUi(QtCase):
         d = self.dialog(dev)
         self.assertIn("4.5.1", d.text.text())
         self.assertIn("4.5.2", d.title.text())
+        self.assertIn("check your settings", d.text.text())
         self.assertFalse(d.go_btn.isEnabled())
         d.start()
         self.assertFalse(d.running)
@@ -1206,13 +1210,12 @@ class TestFirmwareUi(QtCase):
 
     def test_button_and_versions(self):
         fp = self.win.firmware
-        self.assertFalse(fp.flash_btn.isEnabled())
-        with mock.patch.object(dfu, "REAL_FLASH_ENABLED", True):
-            fp.refresh()
-            self.assertTrue(fp.flash_btn.isEnabled())
-            with mock.patch.object(appcore, "IS_LINUX", False):
+        self.assertTrue(fp.flash_btn.isEnabled())
+        for p in (mock.patch.object(dfu, "REAL_FLASH_ENABLED", False), mock.patch.object(appcore, "IS_LINUX", False)):
+            with p, mock.patch.object(qtapp, "FirmwareDialog", side_effect=AssertionError):
                 fp.refresh()
                 self.assertFalse(fp.flash_btn.isEnabled())
+                fp.install()
         mk = lambda v: fs.FirmwareEntry("30KV2", v, "https://x/" + v, filename=f"30K-v{v}-build0.img")
         self.win.dev_info = V2
         with mock.patch.object(self.core, "check", return_value={"version": "4.5.2", "file": "x.img"}), \

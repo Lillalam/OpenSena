@@ -283,8 +283,10 @@ DE: dict[str, str] = {
         "dieselbe Version",
     "this goes back to an older version":
         "damit gehst du auf eine ältere Version zurück",
-    "Takes about 10 minutes. The headset restarts by itself during this time.":
-        "Dauert etwa 10 Minuten. Das Headset startet dabei von selbst neu.",
+    "Takes about 6 minutes. The headset restarts by itself during this time.":
+        "Dauert etwa 6 Minuten. Das Headset startet dabei von selbst neu.",
+    "After changing the version, check your settings in Sena's phone app.":
+        "Nach einem Versionswechsel die Einstellungen in Senas Handy-App prüfen.",
     "Do not unplug or switch off the headset, and keep the computer on. An interruption can leave the headset unusable.":
         "Headset nicht abstecken oder ausschalten und den Computer anlassen. Eine Unterbrechung kann das Headset unbrauchbar machen.",
     "Voice prompts: {n} of your changes are included. Sounds you installed earlier are only kept if they are in this file.":

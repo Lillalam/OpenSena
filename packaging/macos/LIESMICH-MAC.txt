@@ -10,7 +10,7 @@ DEUTSCH
 - Für MP3/OGG/FLAC als Ansage: ffmpeg installieren ("brew install ffmpeg").
   Ohne ffmpeg gehen nur WAV-Dateien.
 - Firmware-Ablage: ~/Library/Caches/device-manager-for-sena
-- Das Aufspielen auf das Headset ist gesperrt (noch nicht getestet).
+- Aufs Headset aufspielen geht bisher nur mit der Linux-Version (Sena 30K V2).
 - Inoffiziell, keine Verbindung zu Sena Technologies.
 
 ENGLISH
@@ -22,5 +22,5 @@ ENGLISH
 - For MP3/OGG/FLAC prompts install ffmpeg ("brew install ffmpeg").
   Without ffmpeg only WAV files can be used.
 - Firmware cache: ~/Library/Caches/device-manager-for-sena
-- Installing firmware on the headset is disabled (not tested yet).
+- Installing on the headset only works with the Linux version for now (Sena 30K V2).
 - Unofficial, not affiliated with Sena Technologies.

@@ -3,7 +3,7 @@
 Start: ``python -m dmsena gui`` (ohne PySide6 → Browser-Oberfläche).
 Aufbau: Seitenleiste mit Start (Checkliste), Firmware, Ansagen, Info.
 Die Logik steckt in appcore/promptedit/firmware_server/hid30k; hier nur Oberfläche.
-Es wird nie etwas auf das Headset geschrieben (Aufspielen gesperrt).
+Aufs Headset geschrieben wird nur nach ausdrücklicher Bestätigung (InstallDialog, FirmwareDialog).
 """
 from __future__ import annotations
 
@@ -1137,12 +1137,14 @@ class FirmwareDialog(InstallDialog):
             what.append(_("Installed now: {v}", v=hid30k.version_text(dev["installed"]))
                         + (" – " + _("the same version") if have == want else
                            " – " + _("this goes back to an older version") if have > want else ""))
-        what += [_("Takes about 10 minutes. The headset restarts by itself during this time."),
+        what += [_("Takes about 6 minutes. The headset restarts by itself during this time."),
                  _("Do not unplug or switch off the headset, and keep the computer on. An interruption can "
                    "leave the headset unusable."),
                  _("Voice prompts: {n} of your changes are included. Sounds you installed earlier are only "
                    "kept if they are in this file.", n=len(s.replacements)),
                  _("At your own risk: this is not an official Sena tool.")]
+        if have != want:
+            what.insert(-1, _("After changing the version, check your settings in Sena's phone app."))
         self.text.setText("• " + "\n• ".join(what))
         if have != want:                             # andere Version: Originale unterscheiden sich ohnehin
             self.warn.hide()

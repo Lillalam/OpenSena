@@ -7,9 +7,9 @@
 Sicherheitsregeln:
 * Ohne `args.confirmed` (ausdrückliche Bestätigung in der CLI) wird nie geflasht.
 * Vor jedem Flash wird der Container vollständig geprüft (Modell, MD5 je Modul).
-* Echtes Flashen ist zusätzlich gesperrt (`REAL_FLASH_ENABLED = False`), bis der
-  Ablauf an einem echten Gerät nachvollzogen und ein Wiederherstellungsweg
-  geklärt ist. Der Trockenlauf zeigt den vollständigen Plan.
+* Aufgespielt wird nur auf ein 30K V2 unter Linux und nur Firmware, deren Haupt-Module mit einem
+  Download von Senas Server übereinstimmen (`install.prepare_firmware`); eigene Ansagen sind erlaubt.
+* `REAL_FLASH_ENABLED = False` sperrt das Aufspielen überall. Der Trockenlauf zeigt den vollständigen Plan.
 """
 from __future__ import annotations
 
@@ -19,13 +19,12 @@ from typing import Optional
 from . import firmware_server as fs
 from . import hid30k
 
-#: Echtes Flashen bleibt gesperrt, bis der Ablauf am echten Gerät geprüft und
-#: ein Wiederherstellungsweg (Original-SDM unter Windows) geklärt ist.
-REAL_FLASH_ENABLED = False
+#: Ganze Firmware aufspielen (alle Module). Am echten 30K V2 geprüft: 4.5.1 → 4.5.2 → 4.2 → 4.5.2,
+#: vom Projektinhaber freigegeben (2026-12-23).
+REAL_FLASH_ENABLED = True
 
 #: Nur Sprachansagen (vp.bin) auf ein 30K V2 übertragen (nur Linux, siehe install.available).
 #: Am echten Gerät mehrfach geprüft und vom Projektinhaber freigegeben (2026-12-22).
-#: Haupt-Firmware und zweiter Chip bleiben davon unberührt gesperrt (REAL_FLASH_ENABLED).
 PROMPTS_FLASH_ENABLED = True
 
 EXIT_OK = 0
@@ -88,9 +87,7 @@ def cli_update(args) -> int:
         return EXIT_OK
 
     if not REAL_FLASH_ENABLED:
-        print("Echtes Flashen ist noch gesperrt: Der Ablauf ist aus der Windows-App "
-              "nachgebaut, aber noch an keinem echten Gerät geprüft, und der "
-              "Wiederherstellungsweg ist nicht geklärt. Es wurde nichts geschrieben.")
+        print("Aufspielen ist in dieser Version gesperrt. Es wurde nichts geschrieben.")
         return EXIT_REFUSED
 
     if pid != hid30k.PID_30K_V2_APP:

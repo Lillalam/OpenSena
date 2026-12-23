@@ -27,14 +27,14 @@ Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad
 | ![Startseite: Headset erkannt](docs/screenshots/start-de.png) | ![Firmware-Seite: neueste Version von Sena](docs/screenshots/firmware-de.png) |
 
 > [!WARNING]
-> **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.1) getestet, die Windows- und
+> **Beta.** Bisher nur unter Linux mit einem Sena 30K V2 (Firmware 4.5.2) getestet, die Windows- und
 > Mac-Version noch nicht auf echten Rechnern. Bitte [Probleme melden](../../issues) – das hilft sehr.
 
 > [!IMPORTANT]
 > Device Manager for Sena ist ein **inoffizielles** Projekt und stammt nicht von Sena Technologies.
-> **Ansagen aufs Headset aufspielen geht unter Linux mit dem Sena 30K V2** – auf eigene Gefahr, bisher an
-> einem Headset getestet. Bricht die Übertragung ab, können Ansagen fehlen, bis du sie wiederholst.
-> Die Haupt-Firmware wird nie geschrieben; für Firmware-Updates bitte das Programm von Sena nehmen.
+> **Aufs Headset aufspielen geht unter Linux mit dem Sena 30K V2** – auf eigene Gefahr, bisher an einem
+> Headset getestet (Firmware 4.5.1 → 4.5.2 → 4.2 → 4.5.2). Bricht das Aufspielen der Firmware ab, kann das
+> Headset unbrauchbar werden: vorher laden und nicht abstecken.
 
 ## Eigene Ansagen in vier Schritten
 
@@ -52,6 +52,11 @@ Eine quelloffene Alternative zum Sena Bluetooth Device Manager für das Motorrad
    klicken. Ein Balken zeigt den Fortschritt; es dauert etwa 3 Minuten, die ersten 40 Sekunden ohne
    sichtbaren Fortschritt. Danach das Headset aus- und wieder einschalten. Es werden immer alle Ansagen
    ersetzt: Für weitere Sounds die in Schritt 3 gespeicherte Datei öffnen und dort weitermachen.
+
+**Firmware aktualisieren oder zurückgehen** (Linux, 30K V2): Auf der Seite *Firmware* eine Version wählen,
+**Herunterladen** und dann **Firmware aufspielen …** klicken. Zur Wahl stehen die neueste Version und die
+älteren, die Sena noch anbietet; deine eigenen Ansagen können gleich mit drauf. Das dauert etwa 6 Minuten.
+Danach die Einstellungen in Senas Handy-App prüfen.
 
 **Ein Sound für mehrere Ansagen:** Unter *Mehrere ersetzen …* hakst du Ansagen an und wählst einen
 Sound dafür, z. B. für die zwei Ansagen, die der Mesh-Knopf nacheinander abspielt.
@@ -76,7 +81,7 @@ Deutsch und Englisch, hell und dunkel.
 
 | Headset | Eigene Ansagen | Neueste Firmware von Sena | Aufspielen aufs Headset |
 |---|---|---|---|
-| Sena 30K V2 (Firmware 4.5.x) | ✅ am Headset getestet | ✅ | ✅ Ansagen, nur Linux |
+| Sena 30K V2 (Firmware 4.5.x) | ✅ am Headset getestet | ✅ | ✅ Firmware und Ansagen, nur Linux |
 | Sena 30K (Firmware 3.x) | ✅ | ✅ | 🔒 noch nicht (ungetestet) |
 
 ## Herunterladen

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from dmsena import appcore, i18n, qtapp  # noqa: E402
 
-INSTALLED = (4, 5, 2, 1, 0)                                # = 4.5.1
+INSTALLED = (4, 5, 2, 2, 0)                                # = 4.5.2
 DEVICE = {"pid": 0x3211, "model": "30KV2", "name": "30K V2", "usb_id": "092b:3211", "hidraw": [],
           "access": True, "update_mode": False, "installed": INSTALLED,
           "companion": {"hidraw": [], "access": True}}

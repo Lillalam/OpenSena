@@ -27,14 +27,14 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
 | ![Start page: headset detected](docs/screenshots/start-en.png) | ![Firmware page: newest version from Sena](docs/screenshots/firmware-en.png) |
 
 > [!WARNING]
-> **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.1); the Windows and macOS
+> **Beta.** So far only tested on Linux with one Sena 30K V2 (firmware 4.5.2); the Windows and macOS
 > versions have not been tested on real computers yet. Please [report problems](../../issues) – that helps a lot.
 
 > [!IMPORTANT]
 > Device Manager for Sena is an **unofficial** project, not made by or affiliated with Sena Technologies.
-> **Installing voice prompts on the headset works on Linux with the Sena 30K V2** – at your own risk, so
-> far tested on one headset. If the transfer is interrupted, prompts may be missing until you repeat it.
-> The main firmware is never written; use Sena's own app for firmware updates.
+> **Installing on the headset works on Linux with the Sena 30K V2** – at your own risk, so far tested on
+> one headset (firmware 4.5.1 → 4.5.2 → 4.2 → 4.5.2). An interrupted firmware transfer can leave the
+> headset unusable: charge it first and do not unplug it.
 
 ## Your own voice prompts in four steps
 
@@ -52,6 +52,11 @@ Free and open source. 🇩🇪 [Deutsche Anleitung](README.de.md)
    progress bar shows the transfer; it takes about 3 minutes, the first 40 seconds without visible
    progress. Then switch the headset off and on again. All prompts are replaced each time, so to add
    more sounds later, open the file you saved in step 3 and continue from there.
+
+**Firmware update or downgrade** (Linux, 30K V2): on the *Firmware* page choose a version, click
+**Download** and then **Install firmware …**. The newest version and the older ones Sena still offers are
+listed; your own voice prompts can be included. It takes about 6 minutes. Afterwards check your settings
+in Sena's phone app.
 
 **One sound for several prompts:** *Replace several …* lets you tick prompts and choose one sound for
 them, e.g. for the two prompts the mesh button plays one after the other.
@@ -75,7 +80,7 @@ procedure, English and German, light and dark mode.
 
 | Headset | Custom prompts | Latest firmware from Sena | Installing on the headset |
 |---|---|---|---|
-| Sena 30K V2 (firmware 4.5.x) | ✅ tested on a headset | ✅ | ✅ voice prompts, Linux only |
+| Sena 30K V2 (firmware 4.5.x) | ✅ tested on a headset | ✅ | ✅ firmware and voice prompts, Linux only |
 | Sena 30K (firmware 3.x) | ✅ | ✅ | 🔒 not yet (untested) |
 
 ## Download
