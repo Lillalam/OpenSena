@@ -352,9 +352,10 @@ class QtCase(unittest.TestCase):
         p = mock.patch.object(appcore, "read_installed_version", return_value=None)
         self.read_version = p.start()                         # Tests sprechen nie mit einem echten Headset
         self.addCleanup(p.stop)
-        p = mock.patch("dmsena.hidraw.HidrawDevice", side_effect=AssertionError("echtes Gerät"))
-        p.start()                                            # auch dann nicht, wenn eines angesteckt ist
-        self.addCleanup(p.stop)
+        if sys.platform.startswith("linux"):                 # auch dann nicht, wenn eines angesteckt ist
+            p = mock.patch("dmsena.hidraw.HidrawDevice", side_effect=AssertionError("echtes Gerät"))
+            p.start()
+            self.addCleanup(p.stop)
         self.tmp = tempfile.mkdtemp(prefix="sdm-qt-")
         self.blob, self.files = make_firmware()
         self.img = os.path.join(self.tmp, "30K-v4.5.2-test.img")
