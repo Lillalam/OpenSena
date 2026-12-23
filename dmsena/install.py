@@ -73,9 +73,22 @@ def last_installed_path(cache_dir: str) -> str:
     return os.path.join(cache_dir, "eigene", "30K-V2-zuletzt-aufgespielt.img")
 
 
+def _main_version(image: bytes) -> tuple:
+    return tuple(next(s for s in hid30k.parse_container(image).sections if s.type == 0).version)
+
+
 def remember(cache_dir: str, job: Job) -> None:
+    """Kopie der aufgespielten Datei ablegen. Gehörte die bisherige Kopie zu einer anderen Firmware-Version,
+    bleibt sie mit der Version im Namen erhalten – sonst wären nach einem Wechsel die eigenen Sounds weg."""
     path = last_installed_path(cache_dir)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        with open(path, "rb") as fh:
+            old = _main_version(fh.read())
+        if old != _main_version(job.image):
+            os.replace(path, f"{path[:-4]}-{hid30k.version_text(old)}.img")
+    except (OSError, StopIteration, hid30k.Hid30kError):
+        pass                                              # noch keine Kopie oder unlesbar
     with open(path + ".part", "wb") as fh:
         fh.write(job.image)
     os.replace(path + ".part", path)

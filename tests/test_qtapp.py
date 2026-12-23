@@ -1132,6 +1132,16 @@ class TestInstallFirmware(unittest.TestCase):
         self.assertEqual(bytes(dev.apps[0].data), a.data + b.data)
         self.assertEqual(res["version"], (4, 5, 2, 2, 0))
 
+    def test_copy_survives_other_version(self):
+        """Nach dem Wechsel auf eine andere Version bleibt die Kopie mit den eigenen Sounds erhalten."""
+        versions = {b"eigene": (4, 5, 2, 2, 0), b"eigene2": (4, 5, 2, 2, 0), b"alt": (4, 2, 0, 0, 2)}
+        last = pathlib.Path(install.last_installed_path(self.cache))
+        with mock.patch.object(install, "_main_version", side_effect=versions.__getitem__):
+            for image in versions:
+                install.remember(self.cache, install.Job(None, "", (), image))
+        self.assertEqual({f.name: f.read_bytes() for f in last.parent.iterdir()},
+                         {last.name: b"alt", last.stem + "-4.5.2.img": b"eigene2"})
+
     def test_command_line(self):
         args = types.SimpleNamespace(firmware_file=self.path, cache_dir=self.cache, dry_run=False, confirmed=True,
                                      target=None, model="30KV2")

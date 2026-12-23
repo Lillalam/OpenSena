@@ -456,6 +456,20 @@ class TestUpdateFlowV2(unittest.TestCase):
         return h.plan_from_container(make_container(model=h.PID_30K_V2_APP, **kw),
                                      model_pid=h.PID_30K_V2_APP)
 
+    def test_other_window_reads_version_after_restart(self):
+        """Ein zweites App-Fenster hält das Headset nach dem Neustart kurz gesperrt: warten, nicht abbrechen."""
+        apps = []
+
+        def opener(pid):
+            if pid == h.PID_30K_V2_SUB:
+                return FakeSubV2()
+            apps.append(pid)
+            if len(apps) == 2:
+                raise BlockingIOError(errno.EAGAIN, "gesperrt")
+            return FakeHid(pid, version=(4, 2, 0, 0, 2))
+        res = h.run_update_v2(self.plan(sub=200), opener, dry_run=False, sleep=lambda s: None)
+        self.assertEqual((len(apps), tuple(res["version"][:4])), (3, (4, 2, 0, 0)))
+
     def test_dry_run_touches_nothing(self):
         def opener(pid):
             raise AssertionError("Probelauf darf nichts öffnen")

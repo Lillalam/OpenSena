@@ -394,7 +394,8 @@ def _chunks(data: bytes, size: int):
         yield data[pos:pos + size]
 
 
-_ABSENT_ERRNOS = (errno.ENOENT, errno.ENODEV, errno.ENXIO)
+#: Gerät (noch) nicht da – oder ein anderes Fenster dieser App liest gerade die Version (EAGAIN, Sperre)
+_ABSENT_ERRNOS = (errno.ENOENT, errno.ENODEV, errno.ENXIO, errno.EAGAIN)
 
 
 def _open_retry(opener, pid, sleep, tries=OPEN_TRIES):
